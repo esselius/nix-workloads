@@ -16,3 +16,6 @@ terraform/dev/
 .dolt/
 *.db
 .beads-credential-key
+
+# Local OpenCode agent session state (not repo content).
+.opencode/
