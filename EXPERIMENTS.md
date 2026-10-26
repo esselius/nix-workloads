@@ -341,6 +341,65 @@ Status: `nix-workloads-1pi` (deferred).
   in `dev` at most; do not put it under the homelab.
 - **Rollback:** prototype only until proven.
 
+### Dev topology trial (2026-10-24)
+
+Local-only trial on the Colima dev host, no homelab changes.
+
+- Removed the orphan `coredns` guest and applied `ENV=dev task up -- dns`.
+  The Incus zone alone did **not** answer guest queries: the bridge dnsmasq
+  forwards to the host resolver, and Colima's resolver fell through to the
+  Mac's `/etc/hosts` (`192.168.64.36` for every name).
+- Added a host-level Unbound inside the Colima VM, secondary for the Incus
+  zone (`127.0.0.1:1053`), and pointed bridge DHCP DNS at it. Guests then
+  resolved the real `10.60.0.x` records. This is the same host-layer shape as
+  production; it is scripted in `scripts/dev-resolver-colima.sh` as a
+  stopgap until the NixOS host VM.
+- Two-host trial: started `colima-b` (`10.61.0.0/24`), moved `homepage` and
+  `example` to it, and deployed both over the Colima ProxyJump. Moving back
+  worked the same way. Findings:
+  - the provider ignores the provider block's `default_remote` for resources;
+    each instance needs `remote`, and `incus file push` needs the
+    `<remote>:` prefix (the `tf` wrapper's baked `INCUS_REMOTE` was stale
+    after an inventory edit);
+  - the old instance must be deleted after a move: its Incus dynamic record
+    kept a stale A record next to the new one;
+  - Unbound served the old zonefile until it was deleted/restarted, so
+    `dev-dns-refresh` deletes it before restarting;
+  - monitoring and edge had baked `ipFor` values. They now use service names
+    (edge only on config load; it is dev-only).
+- DX: `task dev-up` / `dev-status` / `dev-apply` plus `SKIP_ACCESS=1` make the
+  loop one command; `dev-b` can stay stopped and be started for e2e. The
+  remaining realism gap is the Colima substrate (Ubuntu + apt Unbound, no
+  btrfs snapshots, production CA/secrets). That is the boundary for the NixOS
+  host VM and dev trust work.
+
+### Contract extraction trial (2026-10-24)
+
+Local-only extraction of the reusable contract; no homelab changes.
+
+- Added `lib/contract.nix` (pure `manifest`/`processCompose` renderers) and
+  `lib/guest-test.nix` (NixOS test generator). The flake now exposes
+  `flake.lib` and renders `.#manifest-homelab`, `.#manifest-dev` and
+  `.#process-compose-dev`.
+- `nix flake check` validates both manifests, validates the process-compose
+  graph with `process-compose --dry-run`, and evaluates the generated
+  `guest-test-example` derivation. The test itself is a package because it
+  needs a KVM-capable aarch64-linux builder.
+- Findings:
+  - `pkgs.nixosTest` is now `pkgs.testers.nixosTest` in 26.05.
+  - A test node has no `system.installer` options, so the test generator omits
+    `modules/minimal.nix` (the container size cuts are not part of the service
+    contract).
+  - NixOS test nodes already define `_module.args.name` (`"machine"`), so the
+    generated test must not pass the workload name through `specialArgs`; in
+    `dev` the LAN address that used `name` is disabled anyway.
+  - In a Nix build, `jq`'s default output has no `bin`; use `jq.bin` (or
+    `lib.getBin`) for check inputs.
+  - Process-compose's `--dry-run` is a useful schema gate and needs no network.
+- The renderers are intentionally thin: Nix remains the discover/build graph;
+  process-compose is the local runtime adapter, and the NixOS test is the
+  service-level verifier.
+
 ## Protocol
 
 1. Annotate both dashboards with the experiment ID and the change.

@@ -87,7 +87,7 @@ in
     provisioner = [
       {
         "local-exec".command = ''
-          incus file push --uid 0 --gid 0 --mode 600 "$HOME/.ssh/id_ed25519.pub" "''${self.name}/root/.ssh/authorized_keys" --create-dirs
+          incus file push --uid 0 --gid 0 --mode 600 "$HOME/.ssh/id_ed25519.pub" "${config.local.incus.defaultRemote}:''${self.name}/root/.ssh/authorized_keys" --create-dirs
         '';
       }
     ];

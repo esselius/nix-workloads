@@ -150,18 +150,21 @@ tasks:
           # No Attic in `dev`; the closure is copied from the builder. There is
           # also no route to the guest subnet, so SSH jumps through the VM.
           use_subs=""
-          profile="$(nix eval --raw --impure --expr "let i = import ./inventory.nix; e = i.envs.${env}; in (builtins.getAttr e.defaultHost e.hosts).colimaProfile")"
+          profile="$(scripts/profile-for.sh "$env" "$name")"
           sshcfg="${TMPDIR:-/tmp}/nix-workloads-colima-ssh.cfg"
           colima ssh-config --profile "$profile" > "$sshcfg"
           ssh_opts="-F $sshcfg -J colima-$profile -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
-          # sops in `dev` decrypts with the Mac's age identity, not a per-guest
-          # host key - push it before activation (harmless for guests without
-          # sops).
-          seedfile="${TMPDIR:-/tmp}/nix-workloads-dev-age.key"
-          ssh-to-age -private-key -i "$HOME/.ssh/id_ed25519" > "$seedfile"
-          INCUS_REMOTE="$remote" incus file push --uid 0 --gid 0 --mode 400 "$seedfile" \
+          # sops in `dev` decrypts with the dev-only age key, not a per-guest
+          # host key or the production Mac key - push it before activation
+          # (harmless for guests without sops).
+          devkey="${NIX_WORKLOADS_DEV_AGE_KEY:-$HOME/.local/share/nix-workloads/dev-age.key}"
+          if [ ! -s "$devkey" ]; then
+            echo "error: dev age key missing at $devkey" >&2
+            echo "       run 'task dev-age-key' first" >&2
+            exit 1
+          fi
+          INCUS_REMOTE="$remote" incus file push --uid 0 --gid 0 --mode 400 "$devkey" \
             "$name/etc/nix-workloads/dev-age.key" --create-dirs
-          rm -f "$seedfile"
           echo "$env env: no cache; copying the closure via the $profile VM"
         fi
 

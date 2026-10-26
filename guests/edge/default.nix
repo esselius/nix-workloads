@@ -12,15 +12,16 @@ let
   # through a `proxy` device that publishes it on the Colima VM's own address
   # (see terraform/edge), so no route into the dev subnet is needed.
   inv = import ../../inventory.nix;
-  env = config.local.env;
   zone = config.local.domain;
 
+  # Dev-only ingress. Backends are names, resolved when nginx loads its config;
+  # a dev move therefore needs an Edge reload, but no guest config embeds an IP.
   backends = lib.concatStringsSep "\n" (
     lib.flatten (
       lib.mapAttrsToList (
-        service: svc:
+        _service: svc:
         lib.optional (svc.https or false) (
-          lib.concatMapStringsSep "\n" (name: "      ${name}.${zone} ${inv.ipFor env service}:443;") svc.dns
+          lib.concatMapStringsSep "\n" (name: "      ${name}.${zone} ${name}.${zone}:443;") svc.dns
         )
       ) inv.services
     )

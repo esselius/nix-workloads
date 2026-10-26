@@ -18,7 +18,9 @@ let
       svc: m:
       let
         id = lib.replaceStrings [ "-" ] [ "_" ] svc;
-        ip = inv.ipFor config.local.env svc;
+        # Resolve through the service name, not a build-time IP. A placement
+        # move must not require redeploying the monitoring guest.
+        address = "${svc}.${config.local.domain}";
         rules = ''
           rule {
             target_label = "host"
@@ -32,7 +34,7 @@ let
       in
       lib.optionalString (m.node or false) ''
         prometheus.scrape "${id}_node" {
-          targets    = [{ __address__ = "${ip}:9100" }]
+          targets    = [{ __address__ = "${address}:9100" }]
           job_name   = "integrations/unix"
           forward_to = [prometheus.relabel.${id}_node.receiver]
         }
@@ -44,7 +46,7 @@ let
       ''
       + lib.optionalString (m.restic or false) ''
         prometheus.scrape "${id}_restic" {
-          targets    = [{ __address__ = "${ip}:9753" }]
+          targets    = [{ __address__ = "${address}:9753" }]
           job_name   = "restic-exporter"
           forward_to = [prometheus.relabel.${id}_restic.receiver]
         }
@@ -62,7 +64,7 @@ let
           prometheus.scrape "${id}_app" {
             targets    = [
               {
-                __address__      = "${ip}:${toString a.port}",
+                __address__      = "${address}:${toString a.port}",
                 __metrics_path__ = "${a.path or "/metrics"}",
               },
             ]

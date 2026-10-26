@@ -2,7 +2,7 @@
 let
   inv = import ../inventory.nix;
   envCfg = inv.envs.${config.local.env};
-  host = envCfg.hosts.${envCfg.defaultHost};
+  host = envCfg.hosts.${config.local.host};
 in
 {
   # Which env this terranix config targets. The homelab is the default; a
@@ -15,6 +15,28 @@ in
     description = "Environment (key into inventory.nix).";
   };
 
+  # The workload whose placement decides which host this terranix config
+  # targets. The flake sets it per workload; the guest-less DNS config leaves it
+  # null and therefore uses the env's default host.
+  options.local.workload = lib.mkOption {
+    type = lib.types.nullOr lib.types.str;
+    default = null;
+    description = "Workload name used to resolve the placed host (null = infra).";
+  };
+
+  # The placed incus host. Derived from inventory placement so bridge, pool,
+  # remote and LAN parent all come from the host that will actually run the
+  # workload, never from a global default.
+  options.local.host = lib.mkOption {
+    type = lib.types.str;
+    default =
+      if config.local.workload != null then
+        inv.hostFor config.local.env config.local.workload
+      else
+        envCfg.defaultHost;
+    description = "Incus host key from inventory, derived from placement.";
+  };
+
   # Managed incus bridge workloads attach to.
   options.local.vpnBridge = lib.mkOption {
     type = lib.types.str;
@@ -25,7 +47,7 @@ in
   # the Pi 5 vendor kernel/DTB names the wired NIC `end0`, not `eth0`.
   options.local.lanParent = lib.mkOption {
     type = lib.types.str;
-    default = "end0";
+    default = host.lanParent or "end0";
     description = "Host NIC that LAN-reachable macvlan interfaces are created on.";
   };
 
@@ -136,5 +158,38 @@ in
       default_remote = config.local.incus.defaultRemote;
       remote = config.local.incus.remote;
     };
+
+    # The provider resolves resources against the Incus client's configured
+    # default remote, not the provider block's `default_remote`. Set the remote
+    # on this workload's instance explicitly so placement is actually honoured.
+    resource.incus_instance = lib.optionalAttrs (config.local.workload != null) {
+      ${lib.replaceStrings [ "-" ] [ "_" ] config.local.workload} = {
+        remote = config.local.incus.defaultRemote;
+      };
+    };
+
+    # Same for the custom data volumes. Keep this map in sync with the volume
+    # resources in terraform/<name>; a stateful move must create the volume on
+    # the placed host, never on the client's default remote.
+    resource.incus_storage_volume =
+      let
+        volumes = {
+          attic = [ "attic_data" ];
+          backup = [ "backup_data" ];
+          home-assistant = [
+            "home_assistant_data"
+            "home_assistant_postgres"
+          ];
+          kanidm = [ "kanidm_data" ];
+          monitoring = [ "monitoring_data" ];
+          node-red = [ "node_red_data" ];
+          zigbee2mqtt = [ "zigbee2mqtt_data" ];
+        };
+      in
+      lib.genAttrs
+        (if config.local.workload == null then [ ] else volumes.${config.local.workload} or [ ])
+        (_: {
+          remote = config.local.incus.defaultRemote;
+        });
   };
 }

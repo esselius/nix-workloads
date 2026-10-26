@@ -103,47 +103,38 @@
       checkAttrs = allAttrs ++ infraAttrs;
 
       # Environments for the `tf` wrapper / Taskfile: each maps to the guest
-      # system's attr suffix, its terranix state dir, and its incus remote.
-      # Rendered into the `tf` shell app so it needs no runtime Nix eval.
+      # system's attr suffix and its terranix state dir. The incus remote is
+      # deliberately not baked here: it comes from inventory placement in the
+      # terranix config and from each resource's explicit `remote`.
       inv = import ./inventory.nix;
+      contract = import ./lib/contract.nix { inherit lib inv; };
       defaultEnv = "homelab";
       envCases = lib.concatStringsSep "\n" (
         lib.mapAttrsToList (
-          envName: cfg:
+          envName: _cfg:
           let
-            host = cfg.hosts.${cfg.defaultHost};
             suffix = if envName == defaultEnv then "" else "-${envName}";
             dir = if envName == defaultEnv then "terraform" else "terraform/${envName}";
-            serviceRemotes = lib.concatStringsSep "\n              " (
-              lib.mapAttrsToList (
-                svc: _:
-                let
-                  remote = cfg.hosts.${inv.hostFor envName svc}.remote;
-                in
-                ''${svc}) remote="${remote}" ;;''
-              ) inv.services
-            );
           in
           ''
             ${envName})
               attr="$name${suffix}"; workdir="${dir}/$name"
-              case "$name" in
-                ${serviceRemotes}
-                *) remote="${host.remote}" ;;
-              esac
               ;;
           ''
         ) inv.envs
       );
 
-      # One workload's system for a env.
-      mkSystem =
+      # One workload's system for a env. The module list is shared with the
+      # NixOS test generator so a guest test boots the same OS contract.
+      mkGuest =
         env: name:
+        {
+          test ? false,
+        }:
         let
           meta = metaFor name;
         in
-        nixpkgs.lib.nixosSystem {
-          system = "aarch64-linux";
+        {
           specialArgs = (meta.specialArgs or { }) // {
             inherit env name;
           };
@@ -153,8 +144,8 @@
               # Restic client (shared); only acts on guests that set
               # `local.backup.paths`, and needs sops for the repo credentials.
               ./modules/backup.nix
-              # `dev` guests decrypt with the Mac's age key (pushed at deploy),
-              # so no secret re-keying/overlay is needed.
+              # `dev` guests decrypt with the dev-only age key (pushed at
+              # deploy), so no secret re-keying/overlay is needed.
               ./modules/sops-env.nix
             ]
             ++ meta.extraModules or [ ]
@@ -163,13 +154,24 @@
               ./modules/lxc-credentials.nix
               # Container-specific size cuts (no self-build/install tooling,
               # docs, or nixpkgs-source flake pin); see modules/minimal.nix.
-              ./modules/minimal.nix
+              # The VM test omits it: installer-only options do not exist in a
+              # test node.
+              (lib.optionalAttrs (!test) { imports = [ ./modules/minimal.nix ]; })
               ./modules/monitoring-agent.nix
               ./modules/nix-cache.nix
               # Reload nginx when an ACME cert lands after nginx started.
               ./modules/nginx-acme-reload.nix
               ./guests/${name}
             ];
+        };
+      mkSystem =
+        env: name:
+        let
+          guest = mkGuest env name { };
+        in
+        nixpkgs.lib.nixosSystem {
+          system = "aarch64-linux";
+          inherit (guest) specialArgs modules;
         };
     in
     flake-parts.lib.mkFlake { inherit inputs; } {
@@ -179,6 +181,8 @@
         "aarch64-darwin"
         "aarch64-linux"
       ];
+
+      flake.lib = contract;
 
       # Homelab systems keep their bare names; the local testbed variants are
       # suffixed `-dev`.
@@ -226,15 +230,10 @@
               env="''${ENV:-${defaultEnv}}"
               attr=""
               workdir=""
-              remote=""
               case "$env" in
               ${envCases}
                 *) echo "Unknown ENV: $env" >&2; exit 1 ;;
               esac
-
-              # The terranix `local-exec` provisioner calls the bare `incus`
-              # CLI; pin it (and any manual debugging) to the env's server.
-              export INCUS_REMOTE="$remote"
 
               json="$(nix build ".#$attr.config" --no-link --print-out-paths)"
               mkdir -p "$workdir"
@@ -281,7 +280,7 @@
                 ./terraform/common.nix
                 ./terraform/envs/homelab.nix
                 {
-                  local.incus.defaultRemote = (inv.envs.homelab.hosts.${inv.hostFor "homelab" name}).remote;
+                  local.workload = name;
                 }
                 ./terraform/${name}
               ];
@@ -295,7 +294,7 @@
                     ./terraform/common.nix
                     ./terraform/envs/dev.nix
                     {
-                      local.incus.defaultRemote = (inv.envs.dev.hosts.${inv.hostFor "dev" name}).remote;
+                      local.workload = name;
                     }
                     ./terraform/${name}
                   ];
@@ -308,9 +307,6 @@
                 modules = [
                   ./terraform/common.nix
                   ./terraform/envs/homelab.nix
-                  {
-                    local.incus.defaultRemote = (inv.envs.homelab.hosts.${inv.hostFor "homelab" "dns"}).remote;
-                  }
                   ./terraform/dns
                 ];
               };
@@ -319,9 +315,6 @@
                 modules = [
                   ./terraform/common.nix
                   ./terraform/envs/dev.nix
-                  {
-                    local.incus.defaultRemote = (inv.envs.dev.hosts.${inv.hostFor "dev" "dns"}).remote;
-                  }
                   ./terraform/dns
                 ];
               };
@@ -337,6 +330,8 @@
               # dev name resolution.
               pkgs.jq
               pkgs.bind
+              # Render/run the generated dev process graph.
+              pkgs.process-compose
               pkgs.nixfmt
               # Edit secrets and derive age recipients from SSH keys.
               pkgs.sops
@@ -379,7 +374,16 @@
             '';
           };
 
-          packages = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          packages = {
+            manifest-homelab = pkgs.writeText "manifest-homelab.json" (
+              builtins.toJSON (contract.manifest "homelab")
+            );
+            manifest-dev = pkgs.writeText "manifest-dev.json" (builtins.toJSON (contract.manifest "dev"));
+            process-compose-dev = pkgs.writeText "process-compose-dev.json" (
+              builtins.toJSON (contract.processCompose "dev")
+            );
+          }
+          // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
             # Smallest end-to-end guest test: the skeleton has no secrets or
             # external services, so it proves the shared guest shape still
             # boots and runs sshd. Needs a KVM-capable aarch64-linux builder
@@ -399,6 +403,19 @@
                 machine.succeed("systemctl is-system-running")
                 machine.succeed("systemctl is-active sshd.service")
               '';
+            };
+
+            # Same guest modules as the deployable system, booted as a VM.
+            # This is the reusable generator; service-specific tests can pin
+            # an expected unit without duplicating the module list.
+            guest-test-example = import ./lib/guest-test.nix {
+              inherit lib;
+              pkgs = nixpkgs.legacyPackages.aarch64-linux;
+              name = "example";
+              modules = (mkGuest "dev" "example" { test = true; }).modules;
+              specialArgs = builtins.removeAttrs (mkGuest "dev" "example" { test = true; }).specialArgs [
+                "name"
+              ];
             };
           };
 
@@ -427,6 +444,155 @@
                 throw "duplicate DNS names in inventory: ${lib.concatStringsSep ", " duplicate}"
               else
                 pkgs.runCommand "dns-zone" { } "touch $out";
+
+            # Every service must have an explicit placement in every env. The
+            # runtime `hostFor` already throws on a miss; this makes the
+            # invariant visible in `nix flake check` with the full list.
+            placement-complete =
+              let
+                missing = lib.concatMap (
+                  env:
+                  lib.concatMap (svc: lib.optional (!(inv.envs.${env}.placement ? ${svc})) "${env}/${svc}") (
+                    builtins.attrNames inv.services
+                  )
+                ) (builtins.attrNames inv.envs);
+              in
+              if missing != [ ] then
+                throw "inventory: missing placement entries: ${lib.concatStringsSep ", " missing}"
+              else
+                pkgs.runCommand "placement-complete" { } "touch $out";
+
+            # The OS layer must resolve services by name. A build-time IP in a
+            # guest or observer silently breaks placement moves.
+            no-ipfor-in-guests =
+              pkgs.runCommand "no-ipfor-in-guests"
+                {
+                  nativeBuildInputs = [ pkgs.gnugrep ];
+                  src = self;
+                }
+                ''
+                  cd "$src"
+                  if grep -R --line-number 'ipFor' guests; then
+                    echo "guests/ must not bake placement IPs; use local.domain names" >&2
+                    exit 1
+                  fi
+                  touch $out
+                '';
+
+            # Trust material must come from `config.local.*`, not a repo-relative
+            # path. A hard-coded `../../certs/root_ca.crt` would silently make a
+            # dev guest trust (and a dev step-ca run) the homelab CA.
+            trust-paths =
+              pkgs.runCommand "trust-paths"
+                {
+                  nativeBuildInputs = [ pkgs.gnugrep ];
+                  src = self;
+                }
+                ''
+                  cd "$src"
+                  if grep -R --line-number -E '\.\./\.\./(certs|secrets)/' guests; then
+                    echo "guests/ must use config.local.caRoot/caIntermediate/secretsDir" >&2
+                    exit 1
+                  fi
+                  touch $out
+                '';
+
+            # The manifest is the cross-repo contract. Check both envs, not just
+            # the default, so a placement typo cannot hide in dev.
+            contract-manifest =
+              let
+                expected = toString (builtins.length contract.serviceNames);
+                homelab = pkgs.writeText "manifest-homelab.json" (builtins.toJSON (contract.manifest "homelab"));
+                dev = pkgs.writeText "manifest-dev.json" (builtins.toJSON (contract.manifest "dev"));
+                check = file: ''
+                  jq -e --argjson expected ${expected} '
+                    .schemaVersion == 1 and
+                    (.services | length) == $expected and
+                    ([.services[].host] - (.hosts | keys)) == [] and
+                    (([.services[].dns[]] | length) == ([.services[].dns[]] | unique | length))
+                  ' ${file}
+                '';
+              in
+              pkgs.runCommand "contract-manifest"
+                {
+                  nativeBuildInputs = [ pkgs.jq.bin ];
+                }
+                ''
+                  set -e
+                  ${check homelab}
+                  ${check dev}
+                  touch $out
+                '';
+
+            # The dev process graph is generated from the same manifest. Validate
+            # the rendered config with process-compose itself, then assert every
+            # service has a verify process.
+            process-compose-validate =
+              let
+                cfg = pkgs.writeText "process-compose-dev.json" (builtins.toJSON (contract.processCompose "dev"));
+                verifies = lib.concatStringsSep " " (map (name: "verify-${name}") contract.serviceNames);
+              in
+              pkgs.runCommand "process-compose-validate"
+                {
+                  nativeBuildInputs = [
+                    pkgs.jq.bin
+                    (lib.getBin pkgs.process-compose)
+                  ];
+                }
+                ''
+                  set -e
+                  for n in ${verifies}; do
+                    jq -e --arg n "$n" '.processes | has($n)' ${cfg} >/dev/null
+                  done
+                  export HOME=$TMPDIR
+                  export PC_DISABLE_DOTENV=1
+                  process-compose --dry-run --no-server --tui=false \
+                    --log-file "$TMPDIR/process-compose.log" -f ${cfg}
+                  touch $out
+                '';
+
+            # Evaluate the generated guest test without building it (the test
+            # itself needs a KVM-capable aarch64-linux builder).
+            guest-test-eval =
+              let
+                test = import ./lib/guest-test.nix {
+                  inherit lib;
+                  pkgs = nixpkgs.legacyPackages.aarch64-linux;
+                  name = "example";
+                  modules = (mkGuest "dev" "example" { test = true; }).modules;
+                  specialArgs = builtins.removeAttrs (mkGuest "dev" "example" { test = true; }).specialArgs [
+                    "name"
+                  ];
+                };
+              in
+              builtins.deepSeq test.drvPath (pkgs.runCommand "guest-test-eval" { } "touch $out");
+
+            # The dev env must not share the homelab root/intermediate or secret
+            # directory. This is an eval-time invariant; the dev age key itself
+            # stays outside the repo.
+            dev-trust =
+              let
+                prod = self.nixosConfigurations.step-ca.config.local;
+                dev = self.nixosConfigurations.step-ca-dev.config.local;
+                badDevTrust = lib.filter (
+                  name: self.nixosConfigurations."${name}-dev".config.security.pki.certificateFiles != [ dev.caRoot ]
+                ) workloads;
+                badProdTrust = lib.filter (
+                  name: self.nixosConfigurations.${name}.config.security.pki.certificateFiles != [ prod.caRoot ]
+                ) workloads;
+              in
+              if builtins.readFile prod.caRoot == builtins.readFile dev.caRoot then
+                throw "dev reuses the homelab root CA"
+              else if builtins.readFile prod.caIntermediate == builtins.readFile dev.caIntermediate then
+                throw "dev reuses the homelab intermediate CA"
+              else if toString prod.secretsDir == toString dev.secretsDir then
+                throw "dev reuses the homelab secrets directory"
+              else if badDevTrust != [ ] then
+                throw "dev guests do not trust exactly the dev root: ${lib.concatStringsSep ", " badDevTrust}"
+              else if badProdTrust != [ ] then
+                throw "homelab guests do not trust exactly the homelab root: ${lib.concatStringsSep ", " badProdTrust}"
+              else
+                pkgs.runCommand "dev-trust" { } "touch $out";
 
             # Aggregate, so `nix flake check` / `task check` still covers every
             # workload. It just builds the per-workload checks.

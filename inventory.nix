@@ -51,8 +51,21 @@ let
           dnsAddress = "10.6.0.5";
         };
       };
+      # Every service is placed explicitly. There is deliberately no fallback:
+      # a missing entry fails evaluation instead of silently landing on the
+      # default host.
       placement = {
+        edge = "rpi5-8gb";
+        example = "rpi5-8gb";
+        mosquitto = "rpi5-8gb";
+        monitoring = "rpi5-8gb";
+        kanidm = "rpi5-8gb";
+        step-ca = "rpi5-8gb";
+        node-red = "rpi5-8gb";
+        zigbee2mqtt = "rpi5-8gb";
         backup = "rpi5-4gb";
+        home-assistant = "rpi5-8gb";
+        attic = "rpi5-8gb";
         homepage = "rpi5-4gb";
       };
     };
@@ -70,13 +83,39 @@ let
           subnet = "10.60.0";
           bridge = "incusbr-vpn";
           pool = "default";
+          # Colima's management address, where the dev host Unbound listens.
+          # Guests get it via DHCP; it is also the zone's ns1 address. Replaced
+          # by a stable address on the NixOS host VM.
+          dnsAddress = "192.168.64.36";
           # `colima status --profile <colimaProfile> --json`.
           colimaProfile = "dev";
         };
-        # A second VM for cross-host/failure tests: add it and set `placement`.
-        #   colima-b = { remote = "colima-dev-b"; subnet = "10.61.0"; bridge = "incusbr-vpn"; pool = "default"; colimaProfile = "dev-b"; };
+        # Second VM for cross-host/failure trials. No dnsAddress: its bridge
+        # points at dev-a's Unbound for now; per-host DNS is the next step.
+        colima-b = {
+          remote = "colima-dev-b";
+          subnet = "10.61.0";
+          bridge = "incusbr-vpn";
+          pool = "default";
+          colimaProfile = "dev-b";
+        };
       };
-      placement = { };
+      # Same explicit set as homelab. All land on the default dev host until a
+      # trial moves one; `hostFor` has no fallback.
+      placement = {
+        edge = "colima";
+        example = "colima";
+        mosquitto = "colima";
+        monitoring = "colima";
+        kanidm = "colima";
+        step-ca = "colima";
+        node-red = "colima";
+        zigbee2mqtt = "colima";
+        backup = "colima";
+        home-assistant = "colima";
+        attic = "colima";
+        homepage = "colima";
+      };
     };
   };
 
@@ -257,7 +296,11 @@ let
     };
   };
 
-  hostFor = env: service: envs.${env}.placement.${service} or envs.${env}.defaultHost;
+  # No fallback: placement is part of the service contract. A missing entry is
+  # an evaluation error, not an accidental deployment to the default host.
+  hostFor =
+    env: service:
+    envs.${env}.placement.${service} or (throw "inventory: no placement for '${service}' in '${env}'");
 in
 {
   inherit
