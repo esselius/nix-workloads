@@ -15,11 +15,14 @@ in
   resource.incus_storage_volume.backup_data = {
     name = "backup-data";
     pool = config.local.storagePool;
+    # Explicit so an adopted (imported) volume does not plan a replacement just
+    # because the provider read back its default project.
+    project = "default";
     content_type = "filesystem";
 
     # Daily incus snapshot of the restic repositories. They live in the same
     # pool, so this is not an offsite copy - it protects against a bad
-    # `restic forget`/repo corruption, not against losing rpi5-4gb. See README
+    # `restic forget`/repo corruption, not against losing the host. See README
     # "Rollback snapshots (incus)".
     config = config.local.snapshotPolicies.backup;
 

@@ -20,7 +20,7 @@ creation_rules:
     key_groups:
       - age:
           - age1tc32kf0zh3xtkuu4j6eh9swskyvjlxfxx0q997mgrtl075fn9p8sgy94av # Mac
-          - age1mhrxznqfa0yc4nl3vgjtt0ekn2fmlvdn30k7xtedq2drskdrw3jsxpadpu # homepage
+          - age1mcdj2ap5mp7hhnnu0dc5s0f069yl95yhlgdsyfpn5frrchgttazqcm7lgm # homepage
 
   - path_regex: secrets/node-red\.ya?ml$
     key_groups:
@@ -46,7 +46,7 @@ creation_rules:
     key_groups:
       - age:
           - age1tc32kf0zh3xtkuu4j6eh9swskyvjlxfxx0q997mgrtl075fn9p8sgy94av # Mac
-          - age1ll38nj0atms8h2zed98k9y3j8et8rm07v7wqlu2vz5mflne3d5ns6nh49v # backup
+          - age1gmqghnh0kmy6233j6mgekk7fzalzqd7dym4l9tmln3w372ey959sdfvufe # backup
           - age1maahwasrhuzq3n4t2v5gxr294x6wk2agh4dce3d9d7djgrptzu8sm6c5nj # home-assistant
           - age1wzm3d7zjhn6e0fplxfk2rhpmprfcqt7ghhvw2vkcxa5affpwzcrqn55kyj # kanidm
           - age19h3fpwtpmd3rvhya0nf9pz8me6zhxy6ft3xhcwnyndkyvyqn0y9sc0fxsv # monitoring
@@ -60,7 +60,7 @@ creation_rules:
       - age:
           - age1tc32kf0zh3xtkuu4j6eh9swskyvjlxfxx0q997mgrtl075fn9p8sgy94av # Mac
           - age1wzm3d7zjhn6e0fplxfk2rhpmprfcqt7ghhvw2vkcxa5affpwzcrqn55kyj # kanidm
-          - age1mhrxznqfa0yc4nl3vgjtt0ekn2fmlvdn30k7xtedq2drskdrw3jsxpadpu # homepage
+          - age1mcdj2ap5mp7hhnnu0dc5s0f069yl95yhlgdsyfpn5frrchgttazqcm7lgm # homepage
           - age19h3fpwtpmd3rvhya0nf9pz8me6zhxy6ft3xhcwnyndkyvyqn0y9sc0fxsv # monitoring
 
   - path_regex: secrets/monitoring\.ya?ml$
@@ -68,7 +68,7 @@ creation_rules:
       - age:
           - age1tc32kf0zh3xtkuu4j6eh9swskyvjlxfxx0q997mgrtl075fn9p8sgy94av # Mac
           - age19h3fpwtpmd3rvhya0nf9pz8me6zhxy6ft3xhcwnyndkyvyqn0y9sc0fxsv # monitoring
-          - age1mhrxznqfa0yc4nl3vgjtt0ekn2fmlvdn30k7xtedq2drskdrw3jsxpadpu # homepage
+          - age1mcdj2ap5mp7hhnnu0dc5s0f069yl95yhlgdsyfpn5frrchgttazqcm7lgm # homepage
 
   # Broker credentials: the broker itself plus Zigbee2MQTT's bridge user.
   - path_regex: secrets/mosquitto\.ya?ml$

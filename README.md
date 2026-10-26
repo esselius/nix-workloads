@@ -56,9 +56,9 @@ a service to a host:
 
 The zone is **flat**: a service has one name (`mosquitto.<zone>`) whichever host
 runs it, and clients never learn the host. Moving a workload between hosts is a
-change to `placement` (and its A record), never to the workloads. `backup` and
-`homepage` currently live on `rpi5-4gb`; everything else defaults to
-`rpi5-8gb`. Guests read the
+change to `placement` (and its A record), never to the workloads. Every workload
+is currently placed on `rpi5-8gb`; `rpi5-4gb` is an idle spare (and the rollback
+target for a stateful move). Guests read the
 derived `local.*` knobs (`domain`, `realm`, `dnsAddress`, ...) from
 `modules/local.nix`, so nothing hard-codes a domain or a `10.43` address. The
 Kanidm identity **realm** is separate from `domain`, so a dev Kanidm serves
@@ -71,22 +71,25 @@ mirrors this (`<name>` and `<name>-dev`, plus the guest-less `dns`/`dns-dev`).
 
 ## Networking
 
-Instances attach to the host's WireGuard-reachable bridge via the `vpn` profile
-(`incusbr-vpn`, `10.43.0.0/24`, no NAT), so they get a real `10.43.0.x` address
-instead of a NAT'd `10.42.0.x` one. The host joins the router's WireGuard server
-as a split-tunnel node (`10.6.0.3`), the router routes `10.43.0.0/24` to it, and
-the host forwards `wg0 <-> incusbr-vpn` - so a VPN-connected Mac reaches an
-instance directly by its `10.43.0.x` address.
+Instances attach to their host's WireGuard-reachable bridge via the `vpn` profile
+(`incusbr-vpn`, no NAT), so they get a real `10.43.x.x` address instead of a
+NAT'd `10.42.0.x` one. Each host owns a subnet: `rpi5-8gb` is `10.43.0.0/24`,
+`rpi5-4gb` is `10.43.1.0/24` (`inventory.nix` `hosts.<name>.subnet`). The host
+joins the router's WireGuard server as a split-tunnel node (`10.6.0.3` on
+`rpi5-8gb`, `10.6.0.5` on `rpi5-4gb`), the router routes both `10.43.x.0/24`
+networks to them, and the host forwards `wg0 <-> incusbr-vpn` - so a
+VPN-connected Mac reaches an instance directly by its `10.43.x.x` address.
 
 - On the VPN: target instances by their own address.
-- Off the VPN: reach them through the host with ProxyJump (the host sits on the
-  bridge at `10.43.0.1`).
+- Off the VPN: reach them through their host with ProxyJump (the host sits on
+  the bridge at `10.43.0.1` / `10.43.1.1`).
 
-Each workload pins a **static** `10.43.0.x` (the instance-level `eth0` device in
-`terraform/<name>/default.nix`), so clients have a stable target and a cross-host
-move keeps the same IP (same-subnet bridge). No DNS or discovery service is
-involved. The bridge name is shared via the `local.vpnBridge` option in
-`terraform/common.nix`.
+Each workload pins a **static** address in its host's subnet (`eth0` device in
+`terraform/<name>/default.nix`, derived from `inventory.ipFor`), so clients have
+a stable target while it stays on that host. A cross-host move changes the
+address's third octet, and the flat DNS zone follows `ipFor`; clients must
+resolve the name again rather than pin the old address. The bridge name is
+shared via the `local.vpnBridge` option in `terraform/common.nix`.
 
 Don't mix networks: `vpn` overrides `default`'s `eth0`, so an instance is on
 `incusbr-vpn` *or* `incusbr0`, never both. Keep interdependent services on the
@@ -495,6 +498,76 @@ paths stay hot.
    `task cache-push -- <name>` and `COPY=1 task deploy -- <name>` for the first
    deploy; later deploys are `task deploy -- <name>` and substitute only.
 
+## Moving a workload between hosts
+
+`placement` is the only code change, but it is not the whole move: custom
+volumes are host-local, and each workload's OpenTofu state pins its objects to
+one incus remote. Changing `placement` makes the state point at the new host, so
+delete the old objects from state yourself or `tofu destroy` will look for them
+on the wrong server.
+
+Stateless guest (no `incus_storage_volume`): destroy it on the old host before
+changing placement.
+
+```fish
+task down -- <name>              # current placement: destroys the instance
+# edit inventory.nix: <name> = "<new-host>"
+task up -- <name>
+# re-key the guest's secrets (new SSH host key; see below), then:
+COPY=1 task deploy -- <name>     # fresh instance, first boot
+task verify -- <name>
+```
+
+Stateful guest (a custom volume such as `backup-data`):
+
+```fish
+# 1. Rollback point on the old host, then quiesce it.
+INCUS_REMOTE=<old-host> incus storage volume snapshot create default/<volume> pre-move-<date>
+INCUS_REMOTE=<old-host> incus stop <name>
+
+# 2. Copy every attached volume (snapshots included) to the new host.
+INCUS_REMOTE=<old-host> incus storage volume list default
+incus storage volume copy <old-host>:default/<volume> <new-host>:default/<volume>
+
+# 3. Delete the old instance (custom volumes stay behind) and drop both
+#    objects from this workload's state. `task plan` first materialises
+#    config.tf.json; answer "no".
+task plan -- <name>
+(cd terraform/<name> && tofu state rm incus_instance.<name> incus_storage_volume.<volume>)
+
+# 4. Change `placement`, regenerate the config, and adopt the copied volume.
+#    The volume has prevent_destroy, so it can only be adopted, never recreated.
+#    Keep the remote prefix: without it the imported state has no `remote` and
+#    the first plan replaces the volume. Also set `project = "default"` on the
+#    volume resource, or the plan tries to remove the project the provider read.
+task plan -- <name>
+(cd terraform/<name> && tofu import incus_storage_volume.<volume> <new-host>:default/default/<volume>)
+task up -- <name>
+
+# 5. Re-apply the zone (new subnet + dynamic record), then deploy the OS.
+task up -- dns
+COPY=1 task deploy -- <name>
+task verify -- <name>
+```
+
+A recreated instance has a new SSH host key, so its sops secrets no longer
+decrypt: run `task onboard -- <name>`, add the printed age recipient to every
+`.sops.yaml` rule for the files that guest reads (removing the old key), then
+`sops updatekeys` those files before the first deploy. If the guest reuses an
+address that another instance used before, `ssh-keygen -R <new-ip>` first or
+`nix-copy-closure` refuses the changed host key.
+
+The address changes with the host's subnet (`10.43.0.x` vs `10.43.1.x`) and the
+flat zone follows `ipFor`; anything that cached the old address must resolve the
+name again. The bridge's dnsmasq caches answers for the zone's 300 s TTL, and the
+host Unbound may serve its previous zonefile until the next AXFR. Keep the old
+volume until the rollback window has passed, then remove it with
+`INCUS_REMOTE=<old-host> incus storage volume delete default/<volume>`.
+
+`step-ca` keeps its badger DB on the rootfs instead of a custom volume, so its
+move is a recreate plus a restic restore (or `task restore-snap` while it is
+still on the old host); rehearse that one in `dev` first.
+
 ## Retired: `adama`
 
 The services that used to run on `adama` - Mosquitto, Node-RED,
@@ -598,9 +671,10 @@ VictoriaMetrics. The "Backups" Grafana dashboard shows last-backup age, repo
 size, snapshot counts and check status, and two alerts - `Backup stale` (>48h)
 and `Backup integrity check failed` - route to ntfy like the rest.
 
-Caveat: this is **local only** - the repositories live on `rpi5-4gb`'s pool, so a
-loss of that board loses the backups too. Add an offsite rclone/B2 copy of the
-`backup-data` repo when that matters (see Known risks).
+Caveat: this is **local only** - the repositories live on `rpi5-8gb`'s pool,
+next to the guests they back up, so losing that board loses both the workloads
+and their backups. Add an offsite rclone/B2 copy of the `backup-data` repo when
+that matters (see Known risks).
 
 ### Rollback snapshots (incus)
 
@@ -709,14 +783,19 @@ same pattern as the Zigbee2MQTT frontend).
   need the whole `usb` device instead. The workload is therefore pinned to
   `rpi5-8gb` and cannot migrate to the other board.
 - **No cluster**: `rpi5-8gb` and `rpi5-4gb` are standalone incus servers. There
-  is no failover; `rpi5-8gb` remains a single point of failure for Attic, DNS
-  and most smart-home services. The migration removed the *host-rebuild*
-  coupling, not the hardware SPOF. Tracked as `nix-workloads-xp2`.
+  is no failover, and every workload is placed on `rpi5-8gb`; `rpi5-4gb` is an
+  idle spare. `rpi5-8gb` is therefore a single point of failure for the whole
+  fleet (Attic, DNS, the smart-home services and their backups). The migration
+  removed the *host-rebuild* coupling, not the hardware SPOF. Tracked as
+  `nix-workloads-xp2`; single-host recovery is `nix-workloads-ojw`.
 - **Secrets**: broker passwords, the Zigbee2MQTT network key, and Postgres
   credentials must go through sops/age (as in `nix-homelab-hosts`), never as
   literals in these configs.
 - **State**: incus storage lives on each host's persistent pool, and the
-  `backup` workload (now on `rpi5-4gb`) receives the restic snapshots from the
-  other guests. That separates backups from `rpi5-8gb` failure, but a loss of
-  `rpi5-4gb` loses the backup target, and a full loss of both loses everything.
-  An offsite copy is still outstanding (`nix-workloads-o1m`).
+  `backup` workload runs on `rpi5-8gb` alongside the guests whose restic
+  snapshots it stores. That no longer separates backups from a `rpi5-8gb`
+  failure: losing that board loses the workloads, their data volumes, the
+  rollback snapshots and the restic repositories together. Moving `backup` off
+  the host again is a `placement` change plus a volume copy (see "Moving a
+  stateful workload"). An offsite copy is the real mitigation and is still
+  outstanding (`nix-workloads-o1m`).

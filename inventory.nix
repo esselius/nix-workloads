@@ -53,7 +53,8 @@ let
       };
       # Every service is placed explicitly. There is deliberately no fallback:
       # a missing entry fails evaluation instead of silently landing on the
-      # default host.
+      # default host. Everything runs on rpi5-8gb; rpi5-4gb is kept as a spare
+      # host (see README "Known risks" for the co-location trade-off).
       placement = {
         edge = "rpi5-8gb";
         example = "rpi5-8gb";
@@ -63,10 +64,10 @@ let
         step-ca = "rpi5-8gb";
         node-red = "rpi5-8gb";
         zigbee2mqtt = "rpi5-8gb";
-        backup = "rpi5-4gb";
+        backup = "rpi5-8gb";
         home-assistant = "rpi5-8gb";
         attic = "rpi5-8gb";
-        homepage = "rpi5-4gb";
+        homepage = "rpi5-8gb";
       };
     };
 

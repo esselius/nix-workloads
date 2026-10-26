@@ -7,7 +7,7 @@
 let
   # The Incus UI authenticates with a client certificate, so each tile reads
   # that host's metrics from VictoriaMetrics instead. A host that is not
-  # scraping yet (rpi5-4gb before it is online) simply shows no data.
+  # scraping (e.g. the idle rpi5-4gb spare) simply shows no data.
   incusWidget = host: {
     type = "prometheusmetric";
     url = "http://monitoring.${config.local.domain}:8428";

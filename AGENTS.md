@@ -2,8 +2,11 @@
 
 Scope: **workloads** running as incus instances on the `nix-homelab-hosts`
 cluster (`rpi5-8gb` and `rpi5-4gb`; `inventory.nix` placement decides which
-host runs each workload). This repo does not configure the
-incus daemon or the Pi hosts - that lives in
+host runs each workload). Every workload is currently placed on `rpi5-8gb`;
+`rpi5-4gb` is an idle spare and the rollback target for a stateful move. Because
+`backup` also runs on `rpi5-8gb`, losing that board loses the workloads and their
+backups together - the offsite copy is the outstanding mitigation. This repo
+does not configure the incus daemon or the Pi hosts - that lives in
 `github.com/esselius/nix-homelab-hosts`. Here we only declare the instances
 (terranix -> OpenTofu) and the NixOS systems that run inside them.
 
@@ -117,9 +120,10 @@ down.
   builder. The first deploy (`COPY=1`) and `attic`/`step-ca` may copy because
   they bootstrap the cache. See README "Build cache (Attic + Cachix)".
 - Keep the two recovery layers separate. Restic (`modules/backup.nix`) is the
-  backup: off-host, encrypted, deduplicated, application-consistent (HA's
-  `pg_dump`) and drilled. Incus custom-volume snapshots are the local,
-  crash-consistent rollback layer: policies in `terraform/common.nix`
+  backup: encrypted, deduplicated, application-consistent (HA's `pg_dump`) and
+  drilled. It is off the guest but (since all workloads moved to `rpi5-8gb`) on
+  the same host until the offsite copy lands. Incus custom-volume snapshots are
+  the local, crash-consistent rollback layer: policies in `terraform/common.nix`
   (`local.snapshotPolicies`), `task snap`/`task snapshots`/`task restore-snap`,
   and a `pre-deploy-*` snapshot in `task deploy` (`SNAPSHOT=0` skips it).
   Incus instance snapshots and `incus export` do **not** include attached
