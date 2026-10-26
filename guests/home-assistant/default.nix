@@ -213,8 +213,6 @@ in
 
   # `.dev` is HSTS-preloaded, so the UI must be HTTPS. nginx terminates TLS on
   # :443 (and serves the http-01 challenge on :80), proxying to HA on loopback.
-  security.pki.certificateFiles = [ ../../certs/root_ca.crt ];
-
   security.acme = {
     acceptTerms = true;
     defaults = {

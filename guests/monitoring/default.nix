@@ -200,7 +200,7 @@ in
   # so they stay out of the world-readable Nix store. Read by the grafana user.
   sops = {
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
-    defaultSopsFile = ../../secrets/monitoring.yaml;
+    defaultSopsFile = config.local.secretsDir + "/monitoring.yaml";
     secrets = {
       grafana_admin_password = {
         owner = "grafana";
@@ -219,7 +219,7 @@ in
       # OIDC client secret for the Kanidm "grafana" client (lives in
       # secrets/kanidm.yaml; Grafana reads it via $__file{}).
       grafana_oidc_secret = {
-        sopsFile = ../../secrets/kanidm.yaml;
+        sopsFile = config.local.secretsDir + "/kanidm.yaml";
         owner = "grafana";
         mode = "0400";
       };
@@ -1201,8 +1201,6 @@ in
   # http-01 challenge on :80), proxying to Grafana on loopback. Certs come from
   # the internal step-ca and chain to the Esselius Root CA - trusted on the Mac,
   # and by this guest via certificateFiles below.
-  security.pki.certificateFiles = [ ../../certs/root_ca.crt ];
-
   security.acme = {
     acceptTerms = true;
     defaults = {

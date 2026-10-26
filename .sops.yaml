@@ -1,4 +1,12 @@
 creation_rules:
+  # Dev-only synthetic secrets. They are encrypted to a dev age key kept outside
+  # the repo, and to no production recipient, so a compromised dev guest (or the
+  # production age key) cannot reach production material.
+  - path_regex: secrets/dev/.*\.ya?ml$
+    key_groups:
+      - age:
+          - age1k3tjyhqzfn22xzq7qkv0tzs9rafwhnpwnysqewshulhd7w3uggpsvcl8yn # dev age key (Mac-local)
+
   # Per-workload rules: a guest can only decrypt the files it actually reads.
   # The Mac key is in every rule for editing/rekeying. Keep these in sync with
   # the `sopsFile` references in guests/ and modules/backup.nix.

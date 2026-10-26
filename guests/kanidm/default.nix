@@ -60,9 +60,8 @@
   local.backup.paths = [ "/var/lib/kanidm" ];
 
   # Kanidm mandates TLS on every connection, so it serves HTTPS itself with a
-  # cert from the internal step-ca. Trust the Esselius root to talk to step-ca
-  # (and so clients trust the issued cert).
-  security.pki.certificateFiles = [ ../../certs/root_ca.crt ];
+  # cert from the internal step-ca. `modules/local.nix` installs the env's root
+  # CA, so this guest can reach step-ca and clients trust the issued cert.
 
   security.acme = {
     acceptTerms = true;
@@ -81,7 +80,7 @@
 
   sops = {
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
-    defaultSopsFile = ../../secrets/kanidm.yaml;
+    defaultSopsFile = config.local.secretsDir + "/kanidm.yaml";
     secrets = {
       kanidm_idm_admin_password = {
         owner = "kanidm";

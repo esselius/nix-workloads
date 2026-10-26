@@ -70,7 +70,7 @@ snapshot_instance() {
   if [ -n "$expiry" ]; then
     args+=(--expiry "$expiry")
   fi
-  incus "${args[@]}"
+  incus "${args[@]}" </dev/null
 }
 
 snapshot_volume() {
@@ -82,7 +82,7 @@ snapshot_volume() {
   if [ -n "$expiry" ]; then
     args+=(--expiry "$expiry")
   fi
-  incus "${args[@]}"
+  incus "${args[@]}" </dev/null
 }
 
 case "$action" in
@@ -136,7 +136,7 @@ case "$action" in
       [ -n "$pool" ] || continue
       count=$((count + 1))
       echo "== $pool/$volume"
-      incus storage volume snapshot list "$pool" "$volume"
+      incus storage volume snapshot list "$pool" "$volume" </dev/null
     done < <(list_volumes)
 
     if [ "$count" -eq 0 ]; then
@@ -177,7 +177,7 @@ case "$action" in
       [ -n "$pool" ] || continue
       count=$((count + 1))
 
-      json="$(incus storage volume snapshot list "$pool" "$volume" --format json)"
+      json="$(incus storage volume snapshot list "$pool" "$volume" --format json </dev/null)"
       if [ -n "$target" ]; then
         chosen="$target"
       else
@@ -208,7 +208,7 @@ case "$action" in
     done < <(list_volumes)
 
     if [ "$count" -eq 0 ]; then
-      json="$(incus snapshot list "$name" --format json)"
+      json="$(incus snapshot list "$name" --format json </dev/null)"
       if [ -n "$target" ]; then
         chosen="$target"
       else

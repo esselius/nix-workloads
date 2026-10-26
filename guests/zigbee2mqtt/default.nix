@@ -64,7 +64,7 @@
   # rendered into an EnvironmentFile.
   sops = {
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
-    defaultSopsFile = ../../secrets/zigbee2mqtt.yaml;
+    defaultSopsFile = config.local.secretsDir + "/zigbee2mqtt.yaml";
     secrets = {
       network_key = { };
       mqtt_password = { };
@@ -74,7 +74,7 @@
       # user; its password lives in secrets/mosquitto.yaml, which every guest is
       # already a recipient of (single creation rule in .sops.yaml).
       exporter_password = {
-        sopsFile = ../../secrets/mosquitto.yaml;
+        sopsFile = config.local.secretsDir + "/mosquitto.yaml";
         key = "mqtt_exporter";
       };
     };
@@ -154,8 +154,6 @@
   # `.dev` is HSTS-preloaded, so the frontend must be HTTPS. nginx terminates
   # TLS on :443 (and serves the http-01 challenge on :80); oauth2-proxy (Kanidm)
   # gates the z2m frontend, reverse-proxying to it on loopback.
-  security.pki.certificateFiles = [ ../../certs/root_ca.crt ];
-
   security.acme = {
     acceptTerms = true;
     defaults = {

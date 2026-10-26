@@ -67,7 +67,7 @@ in
   # startup from sops-installed files (see settings.js), never the Nix store.
   sops = {
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
-    defaultSopsFile = ../../secrets/node-red.yaml;
+    defaultSopsFile = config.local.secretsDir + "/node-red.yaml";
     secrets = {
       node_red_oidc_secret = {
         owner = "node-red";
@@ -112,8 +112,6 @@ in
   # `.dev` is HSTS-preloaded, so the editor must be HTTPS. nginx terminates TLS
   # on :443 (and serves the http-01 challenge on :80), proxying to Node-RED on
   # loopback with websocket support (the editor's live updates).
-  security.pki.certificateFiles = [ ../../certs/root_ca.crt ];
-
   security.acme = {
     acceptTerms = true;
     defaults = {

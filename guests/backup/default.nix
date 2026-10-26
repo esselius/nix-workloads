@@ -60,7 +60,7 @@
   # sops at /run/secrets and read by the `restic` service user.
   sops = {
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
-    defaultSopsFile = ../../secrets/backup.yaml;
+    defaultSopsFile = config.local.secretsDir + "/backup.yaml";
     secrets.restic_htpasswd = {
       owner = "restic";
       group = "restic";

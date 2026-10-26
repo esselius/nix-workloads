@@ -65,16 +65,15 @@
   # in sops).
   local.backup.paths = [ "/var/lib/step-ca" ];
 
-  # The Esselius intermediate CA is reused, not regenerated: its cert is public
-  # (certs/, committed) and its password-encrypted key + the password come from
-  # sops, so this CA and adama's share one trust chain (both issued under the
-  # Esselius Root CA, which hosts already trust).
-  environment.etc."step-ca/root_ca.crt".source = ../../certs/root_ca.crt;
-  environment.etc."step-ca/intermediate_ca.crt".source = ../../certs/intermediate_ca.crt;
+  # Homelab reuses the Esselius intermediate CA (public cert in certs/, key +
+  # password in sops) so this CA and adama's share one trust chain. Dev uses a
+  # separate generated dev CA, so no homelab trust material ever reaches it.
+  environment.etc."step-ca/root_ca.crt".source = config.local.caRoot;
+  environment.etc."step-ca/intermediate_ca.crt".source = config.local.caIntermediate;
 
   sops = {
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
-    defaultSopsFile = ../../secrets/step-ca.yaml;
+    defaultSopsFile = config.local.secretsDir + "/step-ca.yaml";
     secrets = {
       # Password for the encrypted intermediate key; read by systemd as root
       # (LoadCredential), so it can stay root-owned.

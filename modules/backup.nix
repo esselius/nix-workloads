@@ -50,8 +50,8 @@ in
 
   config = mkIf (cfg.enable && cfg.paths != [ ]) {
     sops.secrets = {
-      restic_password.sopsFile = ../secrets/backup.yaml;
-      restic_rest_password.sopsFile = ../secrets/backup.yaml;
+      restic_password.sopsFile = config.local.secretsDir + "/backup.yaml";
+      restic_rest_password.sopsFile = config.local.secretsDir + "/backup.yaml";
     };
 
     # Rest-server credentials; systemd reads the EnvironmentFile as root, so the

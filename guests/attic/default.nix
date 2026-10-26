@@ -61,7 +61,7 @@
   # rather than the raw secret.
   sops = {
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
-    defaultSopsFile = ../../secrets/attic.yaml;
+    defaultSopsFile = config.local.secretsDir + "/attic.yaml";
     secrets.attic_token_rs256_secret_base64 = { };
     templates."atticd.env".content = ''
       ATTIC_SERVER_TOKEN_RS256_SECRET_BASE64=${config.sops.placeholder.attic_token_rs256_secret_base64}
@@ -126,8 +126,6 @@
 
   # `.dev` is HSTS-preloaded, so the cache must be HTTPS. nginx terminates TLS on
   # :443 (and serves the http-01 challenge on :80), proxying to atticd.
-  security.pki.certificateFiles = [ ../../certs/root_ca.crt ];
-
   security.acme = {
     acceptTerms = true;
     defaults = {

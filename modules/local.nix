@@ -10,6 +10,8 @@ let
   inv = import ../inventory.nix;
   envCfg = inv.envs.${env};
   zone = envCfg.zone;
+  certDir = if env == "homelab" then ../certs else ../certs/dev;
+  defaultSecretsDir = if env == "homelab" then ../secrets else ../secrets/dev;
 in
 {
   # Shared, env-selectable knobs. Defaults come from `inventory.nix` for the
@@ -54,13 +56,6 @@ in
       description = "Browser URL of the router web UI (null = none).";
     };
 
-    # The env's internal resolver, used to advertise DNS to guests.
-    dnsAddress = mkOption {
-      type = types.str;
-      default = envCfg.hosts.${envCfg.defaultHost}.dnsAddress or "127.0.0.1";
-      description = "Internal host Unbound address for the env.";
-    };
-
     # Browser URLs of the env's Incus web UIs, keyed by host name. Empty in
     # `dev`, where the local VM's address is not stable.
     incusUis = mkOption {
@@ -69,10 +64,34 @@ in
       description = "Browser URLs of the Incus web UIs, keyed by host name.";
     };
 
+    # Trust material is per-env: the homelab uses the Esselius root, `dev` uses
+    # a separate generated root. A guest reads these instead of hard-coding a
+    # path, so a dev deploy can never accidentally trust (or run) the
+    # production CA.
+    caRoot = mkOption {
+      type = types.path;
+      default = certDir + "/root_ca.crt";
+      description = "Root CA certificate trusted by every guest.";
+    };
+
+    caIntermediate = mkOption {
+      type = types.path;
+      default = certDir + "/intermediate_ca.crt";
+      description = "Intermediate CA certificate for the env's step-ca.";
+    };
+
     caFiles = mkOption {
       type = types.listOf types.path;
-      default = [ ../certs/root_ca.crt ];
+      default = [ (certDir + "/root_ca.crt") ];
       description = "CA certificate files trusted by every guest.";
+    };
+
+    # Where the guest's sops files live. `dev` uses a synthetic set encrypted to
+    # a dev-only age key, so production secrets are never readable or deployed.
+    secretsDir = mkOption {
+      type = types.path;
+      default = defaultSecretsDir;
+      description = "Directory containing the env's sops files.";
     };
 
     acmeServer = mkOption {

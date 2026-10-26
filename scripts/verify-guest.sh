@@ -71,6 +71,11 @@ esac
 if [ -n "$unit" ]; then
   if run systemctl is-active --quiet "$unit"; then
     ok "$unit active"
+  elif [ "$env" != homelab ] && [ "$name" = zigbee2mqtt ] \
+    && [ "$(run systemctl show -p ConditionResult --value "$unit" 2>/dev/null)" = no ]; then
+    # The dev host has no USB coordinator, so the service is correctly skipped
+    # by its ConditionPathExists. The secrets/templates still activated.
+    ok "$unit skipped (device condition unmet in $env)"
   else
     bad "$unit is not active"
   fi

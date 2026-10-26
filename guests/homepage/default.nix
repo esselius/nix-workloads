@@ -96,19 +96,19 @@ in
   # dashboard widget credentials (see services.homepage-dashboard below).
   sops = {
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
-    defaultSopsFile = ../../secrets/kanidm.yaml;
+    defaultSopsFile = config.local.secretsDir + "/kanidm.yaml";
     secrets = {
       homepage_oidc_secret = { };
       homepage_cookie_secret = { };
       # Home Assistant long-lived access token (created in HA: profile ->
       # Security). Homepage-specific, so it lives in its own secrets file.
       homeassistant_token = {
-        sopsFile = ../../secrets/homepage.yaml;
+        sopsFile = config.local.secretsDir + "/homepage.yaml";
       };
       # The Grafana admin password (shared with the monitoring workload) for the
       # Grafana widget's authenticated /api/admin/stats call.
       grafana_admin_password = {
-        sopsFile = ../../secrets/monitoring.yaml;
+        sopsFile = config.local.secretsDir + "/monitoring.yaml";
       };
     };
     templates = {
@@ -311,8 +311,6 @@ in
   # `.dev` is HSTS-preloaded, so the UI must be HTTPS. nginx terminates TLS on
   # :443 (and serves the http-01 challenge on :80); oauth2-proxy (Kanidm) gates
   # the dashboard, reverse-proxying to it on loopback.
-  security.pki.certificateFiles = [ ../../certs/root_ca.crt ];
-
   security.acme = {
     acceptTerms = true;
     defaults = {

@@ -259,18 +259,39 @@ raw terranix apps (`nix run .#example`, `.#example.destroy`) still work too.
 
 The `dev` env runs the same workloads in a local incus VM, browsable at
 `https://<service>.dev.int.esselius.dev` like the homelab. The whole path is
-automated (dev guests decrypt the committed secrets with the Mac's age key - see
-below):
+automated (dev guests decrypt synthetic `secrets/dev/` with a dev-only age key -
+see below):
 
 ```fish
-task dev-bootstrap        # dev incus bridge + profiles (once)
-ENV=dev task up -- dns     # dev network zone (once, or after DNS changes)
-task dev-access-up        # map *.dev.int.esselius.dev -> the dev VM
-task dev-access-status    # mapping + lookup + ingress reachability
-task dev-access-down      # remove the mapping
-ENV=dev task up     -- <name>   # create on the dev VM
-ENV=dev task deploy -- <name>   # deploy over ProxyJump (no host route)
+task dev-up               # start Colima, bootstrap, apply DNS, start resolver
+task dev-age-key          # create/print the dev-only age key (outside the repo)
+task dev-status           # host, resolver, zone, guest DNS and ingress
+task dev-check            # nix flake check + dev-status
+task manifest -- dev      # print the rendered dev contract (JSON)
+task dev-compose          # run the generated dev process-compose graph
+
+SKIP_ACCESS=1 task dev-up # skip the sudo /etc/hosts step
+task dev-resolver         # (re)configure the dev host Unbound (trial)
+task dev-dns-refresh      # re-transfer the zone after a DNS change
+ENV=dev task dev-apply -- <name>   # apply a terranix config (auto-approve)
+ENV=dev task deploy    -- <name>   # deploy over ProxyJump (no host route)
 ```
+
+**Contract.** `flake.lib` exposes `manifest <env>` and `processCompose <env>`;
+the flake packages render them as `.#manifest-homelab`, `.#manifest-dev` and
+`.#process-compose-dev`. `nix flake check` validates both manifests, validates
+the generated process-compose config with `process-compose --dry-run`, and
+evaluates the generated guest test. The actual guest VM test is
+`.#packages.aarch64-linux.guest-test-example` and needs a KVM-capable
+aarch64-linux builder, so it is not part of `nix flake check`.
+
+The dev resolver is deliberately a host-level Unbound, not a guest: the Incus
+bridge dnsmasq forwards to the host resolver, so without Unbound the dev zone
+would be shadowed by the Mac's `/etc/hosts`. `scripts/dev-resolver-colima.sh`
+installs and configures it inside the Colima VM as a **trial stopgap**; the
+first-class target is the NixOS host VM (D1), where Unbound and the Incus zone
+are declarative. Dev trust is separate: a generated dev root/intermediate CA
+(`certs/dev/`) and synthetic `secrets/dev/` encrypted to a dev-only age key.
 
 **No host route.** Routing the Mac into the dev subnet breaks its default route -
 macOS/vmnet (`bridge100`) interacting with the WireGuard tunnel (apple/container
@@ -289,17 +310,26 @@ through the VM, which the Mac already reaches at `colima status --json .ip_addre
   through the VM** (`colima ssh-config`), so the guest subnet is never routed
   from the Mac.
 
-**Trust.** The dev step-ca reuses the *production* intermediate
-(`certs/intermediate_ca.crt` plus the key/password in `secrets/step-ca.yaml`), so
-dev certs chain to the Esselius root the Mac already trusts - no keychain import
-and no browser warning. Trade-off: the dev CA is a clone able to mint
-production-trusted certificates; it exists only in the local VM.
+**Trust.** Dev has its own root and intermediate CA in `certs/dev/`; the
+intermediate key and password live in `secrets/dev/step-ca.yaml`. A dev deploy
+never installs or trusts the Esselius root, so a compromised dev guest cannot
+mint or impersonate homelab certificates. Browsers do not trust the dev root by
+default; either accept the warning or add it to the login keychain explicitly:
+
+```fish
+security add-trusted-cert -d -r trustRoot -k ~/Library/Keychains/login.keychain-db certs/dev/root_ca.crt
+```
 
 **Secrets.** Dev guests are not re-keyed: `modules/sops-env.nix` points sops at
-`/etc/nix-workloads/dev-age.key`, and `ENV=dev task deploy` pushes the Mac's own
-age identity (derived from `~/.ssh/id_ed25519`) there before activating. So the
-committed `secrets/*.yaml` decrypt unchanged; the homelab keeps per-guest host
-keys. The Mac's key only ever lives in this ephemeral local VM.
+`/etc/nix-workloads/dev-age.key`, and `ENV=dev task deploy` pushes that
+**dev-only** key there before activating. The key is created by `task dev-age-key`
+at `~/.local/share/nix-workloads/dev-age.key` and can decrypt only
+`secrets/dev/`; the homelab's production age key and `secrets/*.yaml` never enter
+dev. `secrets/dev/` is synthetic (random MQTT/restic/Grafana/OIDC values, a dev
+CA, a dev Zigbee network key), so rotating it may require resetting dev-only
+state: the step-ca badger DB (`/var/lib/step-ca/db`) and the dev restic
+repository (`/var/lib/restic` on the `backup` guest) are tied to the old dev
+material.
 
 These tasks are macOS-only; on other platforms they warn and no-op.
 

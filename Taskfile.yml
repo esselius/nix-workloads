@@ -40,7 +40,7 @@ tasks:
         remote="$(scripts/remote-for.sh "$env" "$name")"
         export INCUS_REMOTE="$remote"
 
-        # `dev` guests use the Mac's age key and are not re-keyed.
+        # `dev` guests use the dev-only age key and are not re-keyed.
         # Guests without sops need nothing here.
         if [ "$env" != homelab ]; then
           echo "onboard: '$env' env - no per-guest key to trust; skipping"
@@ -544,15 +544,14 @@ tasks:
         fi
         command -v jq >/dev/null || { echo "jq not found" >&2; exit 1; }
         cfg="$(nix eval --impure --json --expr "let i = import ./inventory.nix; in { hosts = i.envs.{{.DEV_ENV}}.hosts; }")"
-        dns="$(echo "$cfg" | jq -r '.hosts | to_entries[0].value.dnsAddress // empty')"
-        echo "$cfg" | jq -r '.hosts | to_entries[] | "\(.value.remote)\t\(.value.subnet)\t\(.value.bridge)\t\(.value.colimaProfile // .key)"' \
-          | while IFS=$'\t' read -r remote subnet bridge profile; do
+        echo "$cfg" | jq -r '.hosts | to_entries[] | [.key, .value.remote, .value.subnet, .value.bridge, (.value.colimaProfile // .key), (.value.dnsAddress // "")] | @tsv' \
+          | while IFS=$'\t' read -r _name remote subnet bridge profile dns; do
               if ! INCUS_REMOTE="$remote" incus network show "$bridge" >/dev/null 2>&1; then
                 INCUS_REMOTE="$remote" incus network create "$bridge" \
                   ipv4.address="${subnet}.1/24" ipv4.nat=false ipv6.address=none
               fi
-              # Advertise a host resolver via DHCP when the env defines one.
-              # `dev` has no Unbound instance; its guests keep the DHCP DNS.
+              # Advertise the env's host resolver via DHCP when it defines one.
+              # The dev resolver itself is brought up by `dev-resolver`.
               if [ -n "$dns" ]; then
                 INCUS_REMOTE="$remote" incus network set "$bridge" dns.nameservers="$dns"
               fi
@@ -568,9 +567,136 @@ tasks:
               colima ssh --profile "$profile" -- sudo -n sh -c '
                 for i in all default col0 eth0 '"$bridge"'; do
                   sysctl -w net.ipv4.conf."$i".send_redirects=0 >/dev/null 2>&1 || true
-                done' 2>/dev/null || true
+                done' </dev/null 2>/dev/null || true
               echo "bootstrapped $remote: $bridge ${subnet}.1/24 (dns $dns) + container/vpn (redirects off)"
             done
+
+  dev-apply:
+    desc: "Apply one terranix config in dev with auto-approve. Usage: task dev-apply -- <name>"
+    cmds:
+      - |
+        set -e
+        name="{{index .CLI_ARGS_LIST 0}}"
+        [ "${ENV:-dev}" = "dev" ] || {
+          echo "dev-apply is dev-only; use plan/up for other envs" >&2
+          exit 1
+        }
+        tf "$name" apply -auto-approve
+
+  dev-resolver:
+    desc: "Trial-only: run the dev host Unbound inside the Colima VM and point DHCP DNS at it."
+    cmds:
+      - scripts/dev-resolver-colima.sh dev
+
+  dev-dns-refresh:
+    desc: "Trial-only: re-transfer the dev zone after a DNS record change."
+    cmds:
+      - scripts/dev-resolver-colima.sh dev
+
+  manifest:
+    desc: "Print the rendered env contract. Usage: task manifest -- <env>"
+    cmds:
+      - |
+        set -e
+        env="{{index .CLI_ARGS_LIST 0}}"
+        manifest="$(nix build ".#manifest-$env" --no-link --print-out-paths)"
+        jq . "$manifest"
+
+  dev-compose:
+    desc: "Run the generated dev process-compose graph (macOS/Colima trial)."
+    cmds:
+      - |
+        set -e
+        if [ "$(uname -s)" != "Darwin" ]; then
+          echo "dev-compose is macOS-only for now" >&2
+          exit 0
+        fi
+        cfg="$(nix build .#process-compose-dev --no-link --print-out-paths)"
+        exec process-compose --no-server --tui=false -f "$cfg" up
+
+  dev-age-key:
+    desc: "Create/print the dev-only age key (kept outside the repo)."
+    cmds:
+      - |
+        set -e
+        key="${NIX_WORKLOADS_DEV_AGE_KEY:-$HOME/.local/share/nix-workloads/dev-age.key}"
+        mkdir -p "$(dirname "$key")"
+        chmod 700 "$(dirname "$key")"
+        if [ ! -s "$key" ]; then
+          age-keygen -o "$key"
+        fi
+        chmod 600 "$key"
+        echo "dev age key: $key"
+        echo "recipient:   $(age-keygen -y "$key")"
+
+  dev-up:
+    desc: "Bring up the local dev host, DNS and access (macOS/Colima trial)."
+    cmds:
+      - |
+        set -e
+        if [ "$(uname -s)" != "Darwin" ]; then
+          echo "dev-up is macOS-only for now" >&2
+          exit 0
+        fi
+        task dev-age-key
+        colima status --profile dev >/dev/null 2>&1 \
+          || colima start --profile dev --runtime incus --cpus 4 --memory 8 --disk 100
+        task dev-bootstrap
+        ENV=dev tf dns apply -auto-approve
+        scripts/dev-resolver-colima.sh dev
+        if [ "${SKIP_ACCESS:-0}" = "1" ]; then
+          echo "SKIP_ACCESS=1: not touching /etc/hosts or the keychain"
+        else
+          task dev-access-up
+        fi
+        task dev-status
+
+  dev-status:
+    desc: "Show the dev host, resolver, zone, guest DNS and ingress state."
+    cmds:
+      - |
+        set -e
+        if ! colima status --profile dev >/dev/null 2>&1; then
+          echo "dev host: not running (run task dev-up)" >&2
+          exit 1
+        fi
+        vmip="$(colima status --profile dev --json 2>/dev/null | jq -r '.ip_address // empty')"
+        zone="$(nix eval --raw --impure --expr 'let i = import ./inventory.nix; in i.envs.dev.zone')"
+        echo "dev host:  $vmip"
+        echo "resolver:  $vmip"
+        echo "zone:      $zone"
+        echo
+        echo "==> incus instances"
+        INCUS_REMOTE=colima-dev incus list
+        echo
+        echo "==> zone"
+        INCUS_REMOTE=colima-dev incus network zone list || true
+        echo
+        echo "==> DNS on the dev resolver"
+        for name in mosquitto monitoring homepage ns1; do
+          printf '  %-12s %s\n' "$name" "$(dig +short "@$vmip" "$name.$zone" | head -1)"
+        done
+        echo
+        echo "==> guest resolution (edge)"
+        if INCUS_REMOTE=colima-dev incus exec edge -- true >/dev/null 2>&1; then
+          INCUS_REMOTE=colima-dev incus exec edge -- getent hosts "mosquitto.$zone" || true
+        else
+          echo "  edge is not running"
+        fi
+        echo
+        echo "==> ingress"
+        nc -z -G 2 "$vmip" 443 && echo "  $vmip:443 reachable" || echo "  $vmip:443 not reachable"
+        if grep -q '# BEGIN nix-workloads dev (managed)' /etc/hosts 2>/dev/null; then
+          echo "  /etc/hosts dev block present (temporary access hack)"
+        else
+          echo "  no /etc/hosts dev block"
+        fi
+
+  dev-check:
+    desc: "Evaluate the repo and report the local dev contract (DNS, zone, ingress)."
+    cmds:
+      - nix flake check
+      - task dev-status
 
   dev-dns-up:
     desc: "Map *.dev.int.esselius.dev to the dev VM via a managed /etc/hosts block."
