@@ -53,6 +53,6 @@
 # - github.org
 # - github.repo
 
-export.auto: false
-
-sync.remote: "git+https://git@github.com/esselius/nix-workloads.git"
+export.auto: true
+sync:
+    remote: "git+https://git@github.com/esselius/nix-workloads.git"

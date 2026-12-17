@@ -19,3 +19,7 @@ terraform/dev/
 
 # Local OpenCode agent session state (not repo content).
 .opencode/
+
+# Beads / Dolt files (added by bd init)
+.beads/proxieddb/
+*.gate.lock*

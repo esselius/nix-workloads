@@ -32,6 +32,15 @@
     nixpkgs-ha = {
       url = "github:NixOS/nixpkgs/55ba7f49ef2962b42cbd126522b7df5f95037679";
     };
+
+    # The devShell (agents' tooling: `bd`, sops, opentofu, ...) tracks
+    # nixpkgs-unstable so the tracker binaries stay current — `bd` 1.0.x in the
+    # 26.05 pin cannot read the newer embeddeddolt schema (bd migrate/1.3.x).
+    # This touches only interactive tooling: guests and terranix configs keep
+    # building from the `nixpkgs` (26.05) pin.
+    nixpkgs-unstable = {
+      url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    };
   };
 
   outputs =
@@ -40,6 +49,7 @@
       flake-parts,
       nixpkgs,
       nixpkgs-ha,
+      nixpkgs-unstable,
       terranix,
       sops-nix,
       ...
@@ -139,7 +149,20 @@
             inherit env name;
           };
           modules =
-            lib.optionals (meta.sops or true) [
+            # kanidm 1.11 is EOL-insecure upstream but the `kanidm` workload
+            # still runs it; allowing it here keeps `nix flake check` green
+            # until the guest is upgraded to 1.12 (needs `kanidmd domain
+            # upgrade-check` + data migration - see beads nix-workloads-4k8).
+            # Skipped for the VM-test skeleton: it injects `pkgs` externally,
+            # and the nixpkgs module rejects `nixpkgs.config` in that case.
+            lib.optionals (!test) [
+              {
+                nixpkgs.config.permittedInsecurePackages = [
+                  "kanidm-with-secret-provisioning-1.11.2"
+                ];
+              }
+            ]
+            ++ lib.optionals (meta.sops or true) [
               sops-nix.nixosModules.sops
               # Restic client (shared); only acts on guests that set
               # `local.backup.paths`, and needs sops for the repo credentials.
@@ -198,6 +221,9 @@
           ...
         }:
         let
+          # Tooling set for the devShell; see the nixpkgs-unstable input note.
+          unstablePkgs = inputs.nixpkgs-unstable.legacyPackages.${pkgs.system};
+
           tf = pkgs.writeShellApplication {
             name = "tf";
             runtimeInputs = [
@@ -320,34 +346,40 @@
               };
             };
 
-          devShells.default = pkgs.mkShell {
+          # Interactive tooling comes from nixpkgs-unstable (see the input
+          # comment); `tf` stays on the pinned set since it is a flake package.
+          devShells.default = unstablePkgs.mkShell {
             packages = [
-              pkgs.opentofu
-              pkgs.terranix
+              unstablePkgs.opentofu
+              unstablePkgs.terranix
               # Drive the incus remotes from the Mac for bootstrap/debugging.
-              pkgs.incus-lts.client
+              unstablePkgs.incus-lts.client
               # `task dev-access-*`: parse `colima status --json` and verify
               # dev name resolution.
-              pkgs.jq
-              pkgs.bind
+              unstablePkgs.jq
+              unstablePkgs.bind
               # Render/run the generated dev process graph.
-              pkgs.process-compose
-              pkgs.nixfmt
+              unstablePkgs.process-compose
+              unstablePkgs.nixfmt
               # Edit secrets and derive age recipients from SSH keys.
-              pkgs.sops
-              pkgs.age
-              pkgs.ssh-to-age
+              unstablePkgs.sops
+              unstablePkgs.age
+              unstablePkgs.ssh-to-age
               # Persistent, dependency-aware task memory for agents (`bd`).
               # See AGENTS.md "Issue tracking (beads)".
-              pkgs.beads
+              unstablePkgs.beads
               # `task dr-restore`: restic copy a homelab repo into the dev env.
-              pkgs.restic
+              unstablePkgs.restic
               # Administer the kanidm (idm) workload; Kanidm is CLI-first.
-              pkgs.kanidm_1_11
+              # 1.12 client (targeting the guest's 1.11 server): kanidm_1_11
+              # is marked EOL-insecure in BOTH 26.05 and unstable, which
+              # refuses to build the whole shell. Unstable only offers
+              # kanidm_1_12, and its client stays compatible for admin use.
+              unstablePkgs.kanidm_1_12
               # Push closures to the Attic cache workload and the external
               # Cachix fallback (`task cache-push`).
-              pkgs.attic-client
-              pkgs.cachix
+              unstablePkgs.attic-client
+              unstablePkgs.cachix
               tf
             ];
             # sops does not read ~/.ssh/id_ed25519 directly; derive a native age
