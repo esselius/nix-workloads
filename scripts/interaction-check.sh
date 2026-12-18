@@ -129,6 +129,16 @@ else
   echo "FAIL: home-assistant does not answer on 127.0.0.1:8123"
   fail=1
 fi
+# Custom components: packaged into the HA derivation (not /var/lib/hass), so
+# presence proves the customComponents wiring (bead 3qz adjacent).
+hapkg="$(systemctl cat home-assistant.service | sed -n 's|.*\(/nix/store/[^ ]*-home-assistant[^/ ]*\)/bin/hass.*|\1|p' | head -1)"
+ccd="$(find "$hapkg" -maxdepth 5 -type d -name custom_components 2>/dev/null | head -1)"
+if [ -n "$ccd" ] && [ -d "$ccd/audiconnect" ] && [ -d "$ccd/easee" ]; then
+  echo "ok: custom components present in the HA package"
+else
+  echo "FAIL: custom components (audiconnect/easee) not found in $ccd"
+  fail=1
+fi
 exit "$fail"
 EOS
 }
