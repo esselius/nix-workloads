@@ -42,6 +42,11 @@ down.
   `ENV=<env> task up -- dns`; `deploy-all`/`provision-all` do this before the
   guest loop. `checks.dns-zone` fails evaluation on duplicate canonical/alias
   names, and `task check -- dns` evaluates the terranix config.
+- **Access-plane direction:** split `int`/`ext` DNS, dev split zones, the macOS
+  scoped resolver and `ext.dev` ingress live in `docs/access-plane.md` and
+  epic `nix-workloads-lat`. The current `dev-access` `/etc/hosts` block and
+  AXFR dev resolver are the trial being replaced. Guests use `int` names for
+  dependencies, never `ext`.
 - **Dev testbed is macOS-only, route-free, and reuses the production CA.**
   Never route the Mac into the dev subnet: macOS/vmnet `bridge100` plus the
   WireGuard tunnel breaks the host's default route (apple/container #1881). The

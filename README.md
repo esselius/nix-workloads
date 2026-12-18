@@ -71,6 +71,15 @@ mirrors this (`<name>` and `<name>-dev`, plus the guest-less `dns`/`dns-dev`).
 
 ## Networking
 
+> **Access plane (planned, not yet implemented - 2026-12-18):** client access
+> moves to `ext.esselius.dev` (dev: `ext.dev.esselius.dev`) behind the host's
+> LAN VRRP VIP, while `int.esselius.dev` stays internal service discovery. Dev
+> keeps Colima and serves generated `int.dev`/`ext.dev` zones; the Mac uses a
+> macOS scoped resolver instead of the `/etc/hosts` block below. Design:
+> [docs/access-plane.md](docs/access-plane.md); host side
+> `nix-homelab-hosts` `docs/access-plane.md`; tracked as `nix-workloads-lat` /
+> `homelab-akq`. The text below describes the current implemented topology.
+
 Instances attach to their host's WireGuard-reachable bridge via the `vpn` profile
 (`incusbr-vpn`, no NAT), so they get a real `10.43.x.x` address instead of a
 NAT'd `10.42.0.x` one. Each host owns a subnet: `rpi5-8gb` is `10.43.0.0/24`,
@@ -340,6 +349,10 @@ through the VM, which the Mac already reaches at `colima status --json .ip_addre
 - `ENV=dev task deploy` copies the closure and activates over SSH **jumped
   through the VM** (`colima ssh-config`), so the guest subnet is never routed
   from the Mac.
+
+> **Planned:** the `/etc/hosts` mapping and the AXFR-trial resolver above are
+> replaced by generated `int.dev`/`ext.dev` zones and a macOS scoped resolver
+> (`nix-workloads-lat`); see [docs/access-plane.md](docs/access-plane.md).
 
 **Trust.** Dev has its own root and intermediate CA in `certs/dev/`; the
 intermediate key and password live in `secrets/dev/step-ca.yaml`. A dev deploy
