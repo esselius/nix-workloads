@@ -288,6 +288,20 @@ evaluates the generated guest test. The actual guest VM test is
 `.#packages.aarch64-linux.guest-test-example` and needs a KVM-capable
 aarch64-linux builder, so it is not part of `nix flake check`.
 
+**Interaction checks (layer 2).** `task verify -- <name>` proves systemd
+state; `task interaction -- <name>` proves behaviour on the deployed guest -
+broker credentials and per-user ACL (publish allowed for `z2m`/`hass`, denied
+for `exporter`), broker restart persistence, the recorder Postgres answering,
+the HA frontend on loopback, and the restic backup timer. The checks run
+inside the guest over the incus remote (`scripts/interaction-check.sh`), so
+they only need incus access. The dev process-compose graph chains
+`interaction-<name>` after each `verify-<name>` (mosquitto, home-assistant,
+backup) and adds `interaction-restore-test`, which is skipped unless
+`RUN_RESTORE_TEST=1` is set - without it the loop stays fast; with it the
+full `task restore-test` drill (restic check + restore per backed-up guest)
+runs as part of the flow. Guests without checks are skipped with a note; the
+one intrusive check (broker restart) is dev-only.
+
 The dev resolver is deliberately a host-level Unbound, not a guest: the Incus
 bridge dnsmasq forwards to the host resolver, so without Unbound the dev zone
 would be shadowed by the Mac's `/etc/hosts`. `scripts/dev-resolver-colima.sh`

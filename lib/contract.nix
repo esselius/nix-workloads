@@ -61,6 +61,16 @@ let
           });
         };
         verify = name: step "ENV=dev task verify -- ${name}" [ "deploy" ];
+
+        # Layer-2 interaction checks (bead nix-workloads-udk): behaviour, not
+        # just systemd state. Only guests with checks in
+        # scripts/interaction-check.sh; the script skips the rest.
+        interactionServices = [
+          "backup"
+          "home-assistant"
+          "mosquitto"
+        ];
+        interaction = name: step "ENV=dev task interaction -- ${name}" [ "verify-${name}" ];
       in
       {
         version = "0.5";
@@ -75,12 +85,25 @@ let
           resolver = step "scripts/dev-resolver-colima.sh ${env}" [ "dns" ];
           deploy = step "ENV=dev task deploy-all" [ "resolver" ];
           status = step "task dev-status" [ "deploy" ];
+          # The heavy end of layer 2: restic check + restore for every
+          # backed-up guest. Off unless RUN_RESTORE_TEST=1 so the default
+          # loop stays fast (see README "Interaction checks").
+          interaction-restore-test =
+            step
+              "if [ \"\${RUN_RESTORE_TEST:-0}\" = 1 ]; then ENV=dev task restore-test; else echo 'restore-test skipped (set RUN_RESTORE_TEST=1)'; fi"
+              [ "deploy" ];
         }
         // lib.listToAttrs (
           map (name: {
             name = "verify-${name}";
             value = verify name;
           }) serviceNames
+        )
+        // lib.listToAttrs (
+          map (name: {
+            name = "interaction-${name}";
+            value = interaction name;
+          }) interactionServices
         );
       };
 in

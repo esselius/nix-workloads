@@ -199,6 +199,15 @@ tasks:
         env="${ENV:-homelab}"
         scripts/verify-guest.sh "$env" "$name"
 
+  interaction:
+    desc: "Layer-2 interaction checks for a deployed guest (behaviour, not just systemd state). Usage: task interaction -- <name>"
+    cmds:
+      - |
+        set -e
+        name="{{index .CLI_ARGS_LIST 0}}"
+        env="${ENV:-dev}"
+        scripts/interaction-check.sh "$env" "$name"
+
   rollback:
     desc: "Roll a guest back to its previous generation and verify. Usage: task rollback -- <name>"
     cmds:
