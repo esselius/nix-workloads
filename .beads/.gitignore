@@ -78,3 +78,7 @@ last_pull
 proxieddb/
 dolt-server-config.yaml
 proxied_server_client_info.json
+
+# issues.jsonl is a local export only: the Dolt database (synced to the
+# git+https remote via "bd dolt push") is the source of truth.
+issues.jsonl

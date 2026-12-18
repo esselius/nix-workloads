@@ -762,8 +762,8 @@ ENV=dev task dr-restore -- node-red
 ENV=dev task dr-restore-all   # every supported guest
 ```
 
-Supported: `kanidm`, `home-assistant`, `step-ca`, `monitoring`; `zigbee2mqtt` is
-data-only and cannot load without the coordinator.
+Supported: `kanidm`, `home-assistant`, `step-ca`, `monitoring`, `zigbee2mqtt`,
+`node-red`; `zigbee2mqtt` is data-only and cannot load without the coordinator.
 
 ## Landing page (Homepage)
 

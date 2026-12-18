@@ -160,9 +160,12 @@ markdown TODO list. `bd prime` prints the current workflow and memories.
 - Beads tracks *intent*; it is not live state. `task doctor`, `task verify`,
   `task snapshots` and the restore drills remain the authority on whether
   something is actually healthy. A bead is closed only after those pass.
-- `.beads/metadata.json`, `config.yaml` and `issues.jsonl` are tracked;
-  `.beads/embeddeddolt/` is gitignored (local Dolt database). Never commit the
-  database directory or `.beads-credential-key`.
+- The bead database is the embedded Dolt store, synced to the repo itself
+  (`sync.remote: git+https://...` in `.beads/config.yaml`; publish with
+  `bd dolt push`). `metadata.json` and `config.yaml` are tracked;
+  `issues.jsonl` is a local export only and is gitignored, as is
+  `.beads/embeddeddolt/`. Never commit the database directory or
+  `.beads-credential-key`.
 - The dev-first rule still applies: a bead that changes a guest is not done
   until it has passed `ENV=dev task deploy` + `task verify`, not just locally.
 - Ignore `bd prime`'s "session close protocol": like any other change, beads

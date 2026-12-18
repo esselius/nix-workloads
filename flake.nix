@@ -152,7 +152,7 @@
             # kanidm 1.11 is EOL-insecure upstream but the `kanidm` workload
             # still runs it; allowing it here keeps `nix flake check` green
             # until the guest is upgraded to 1.12 (needs `kanidmd domain
-            # upgrade-check` + data migration - see beads nix-workloads-4k8).
+            # upgrade-check` + data migration - see beads nix-workloads-8ja).
             # Skipped for the VM-test skeleton: it injects `pkgs` externally,
             # and the nixpkgs module rejects `nixpkgs.config` in that case.
             lib.optionals (!test) [
