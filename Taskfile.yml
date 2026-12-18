@@ -605,6 +605,11 @@ tasks:
         manifest="$(nix build ".#manifest-$env" --no-link --print-out-paths)"
         jq . "$manifest"
 
+  beads:
+    desc: "Grouped bead-tracker overview by area. Usage: task beads -- [area]"
+    cmds:
+      - ./scripts/beads-overview.sh {{.CLI_ARGS}}
+
   dev-compose:
     desc: "Run the generated dev process-compose graph (macOS/Colima trial)."
     cmds:
