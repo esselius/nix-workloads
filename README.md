@@ -288,19 +288,33 @@ evaluates the generated guest test. The actual guest VM test is
 `.#packages.aarch64-linux.guest-test-example` and needs a KVM-capable
 aarch64-linux builder, so it is not part of `nix flake check`.
 
-**Interaction checks (layer 2).** `task verify -- <name>` proves systemd
-state; `task interaction -- <name>` proves behaviour on the deployed guest -
-broker credentials and per-user ACL (publish allowed for `z2m`/`hass`, denied
-for `exporter`), broker restart persistence, the recorder Postgres answering,
-the HA frontend on loopback, and the restic backup timer. The checks run
-inside the guest over the incus remote (`scripts/interaction-check.sh`), so
-they only need incus access. The dev process-compose graph chains
-`interaction-<name>` after each `verify-<name>` (mosquitto, home-assistant,
-backup) and adds `interaction-restore-test`, which is skipped unless
-`RUN_RESTORE_TEST=1` is set - without it the loop stays fast; with it the
-full `task restore-test` drill (restic check + restore per backed-up guest)
-runs as part of the flow. Guests without checks are skipped with a note; the
-one intrusive check (broker restart) is dev-only.
+**Workload tests (layer 2 - no incus).** The workload interaction tests are
+NixOS VM tests that boot the guest *modules* directly
+(`lib/guest-test.nix`; `lxc-container.nix` disabled) - plain QEMU VMs with no
+incus, containers, Colima or remotes involved. They run wherever a builder
+runs (from macOS via the linux-builder, slow under TCG; fast on a
+KVM-capable runner) and are extended to the critical path: mosquitto
+(synthetic-sops credentials, per-user ACL allow/deny, restart persistence),
+the backup module (backup then restore), and Home Assistant (unit active,
+custom components packaged). `process-compose` orchestrates them into the
+one-command flow; it is not a requirement on where the tests run.
+
+**Deployed-guest smoke (verify + interaction).** `task verify -- <name>`
+proves systemd state; `task interaction -- <name>` proves behaviour on the
+*deployed* guest - broker credentials and per-user ACL (publish allowed for
+`z2m`/`hass`, denied for `exporter`), broker restart persistence, the
+recorder Postgres answering, the HA frontend on loopback, and the restic
+backup timer. The checks run inside the guest over the incus remote
+(`scripts/interaction-check.sh`), so they only need incus access - this is
+deployment verification (real sops secrets, real broker, real restarts), not
+the test layer. The dev process-compose graph chains `interaction-<name>`
+after each `verify-<name>` (mosquitto, home-assistant, backup) and adds
+`interaction-restore-test`, which is skipped unless `RUN_RESTORE_TEST=1` is
+set - without it the loop stays fast; with it the full `task restore-test`
+drill (restic check + restore per backed-up guest) runs as part of the flow.
+Guests without checks are skipped with a note; the one intrusive check
+(broker restart) is dev-only. The incus layer those guests rely on is tested
+separately by the NixOS VM test in `nix-homelab-hosts` (bead `homelab-ioa`).
 
 The dev resolver is deliberately a host-level Unbound, not a guest: the Incus
 bridge dnsmasq forwards to the host resolver, so without Unbound the dev zone
