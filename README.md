@@ -781,7 +781,10 @@ same pattern as the Zigbee2MQTT frontend).
   `path=/dev/ttyACM0`), or follows replugs with a `unix-hotplug` device
   (`vendorid`/`productid`). Both are container-only device types - a VM would
   need the whole `usb` device instead. The workload is therefore pinned to
-  `rpi5-8gb` and cannot migrate to the other board.
+  `rpi5-8gb` and cannot migrate to the other board. A dead dongle is recovered
+  with the runbook in `docs/zigbee-coordinator-recovery.md` (identity-preserving
+  coordinator replacement, plus the re-pairing worst case and the spare
+  recommendation).
 - **No cluster**: `rpi5-8gb` and `rpi5-4gb` are standalone incus servers. There
   is no failover, and every workload is placed on `rpi5-8gb`; `rpi5-4gb` is an
   idle spare. `rpi5-8gb` is therefore a single point of failure for the whole
