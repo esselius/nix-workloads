@@ -5,7 +5,6 @@ let
   # zone).
   inv = import ../../inventory.nix;
   staticIp = inv.ipFor config.local.env "node-red";
-  mem = inv.memory.node-red;
 in
 {
   # Persistent volume for Node-RED's state: flows, credentials, palette and
@@ -33,11 +32,9 @@ in
     ];
     running = true;
 
-    config = {
-      "limits.memory" = mem.limit;
-      "limits.memory.swap" = mem.swap;
-      "limits.memory.oom_priority" = mem.oomPriority;
-    };
+    # Resource limits come from inventory.nix `memory`; unset knobs inherit the
+    # shared `container` profile (see that table's comment for the policy).
+    config = inv.memoryConfig "node-red";
 
     depends_on = [ "incus_storage_volume.node_red_data" ];
 

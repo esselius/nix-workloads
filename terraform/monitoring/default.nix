@@ -5,7 +5,6 @@ let
   # (`monitoring.int.esselius.dev`, an A record in the network zone).
   inv = import ../../inventory.nix;
   staticIp = inv.ipFor config.local.env "monitoring";
-  mem = inv.memory.monitoring;
 in
 {
   # Custom storage volume for the monitoring stack's state, on the host's
@@ -36,11 +35,9 @@ in
     ];
     running = true;
 
-    config = {
-      "limits.memory" = mem.limit;
-      "limits.memory.swap" = mem.swap;
-      "limits.memory.oom_priority" = mem.oomPriority;
-    };
+    # Resource limits come from inventory.nix `memory`; unset knobs inherit the
+    # shared `container` profile (see that table's comment for the policy).
+    config = inv.memoryConfig "monitoring";
 
     # Persistent data volume, mounted before the guest starts, so VictoriaMetrics
     # / Loki / Grafana state survives `task down` / `task up`. The guest writes

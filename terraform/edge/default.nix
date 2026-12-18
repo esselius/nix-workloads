@@ -5,7 +5,6 @@ let
   # the Mac reaches it with no route into the 10.x dev subnet.
   inv = import ../../inventory.nix;
   staticIp = inv.ipFor config.local.env "edge";
-  mem = inv.memory.edge;
 in
 {
   resource.incus_instance.edge = {
@@ -18,11 +17,9 @@ in
     ];
     running = true;
 
-    config = {
-      "limits.memory" = mem.limit;
-      "limits.memory.swap" = mem.swap;
-      "limits.memory.oom_priority" = mem.oomPriority;
-    };
+    # Resource limits come from inventory.nix `memory`; unset knobs inherit the
+    # shared `container` profile (see that table's comment for the policy).
+    config = inv.memoryConfig "edge";
 
     device = [
       {

@@ -4,7 +4,6 @@ let
   # reached by name (`idm.int.esselius.dev`, an A record in the network zone).
   inv = import ../../inventory.nix;
   staticIp = inv.ipFor config.local.env "kanidm";
-  mem = inv.memory.kanidm;
 in
 {
   # Kanidm's database is its whole identity store, so keep it on a volume.
@@ -28,11 +27,9 @@ in
     ];
     running = true;
 
-    config = {
-      "limits.memory" = mem.limit;
-      "limits.memory.swap" = mem.swap;
-      "limits.memory.oom_priority" = mem.oomPriority;
-    };
+    # Resource limits come from inventory.nix `memory`; unset knobs inherit the
+    # shared `container` profile (see that table's comment for the policy).
+    config = inv.memoryConfig "kanidm";
 
     depends_on = [ "incus_storage_volume.kanidm_data" ];
 

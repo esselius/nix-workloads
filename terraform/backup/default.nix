@@ -6,7 +6,6 @@ let
   # encrypts the repo client-side, so the transport only needs the private wire.
   inv = import ../../inventory.nix;
   staticIp = inv.ipFor config.local.env "backup";
-  mem = inv.memory.backup;
 in
 {
   # Custom storage volume for the restic repositories, on the host's persistent
@@ -42,11 +41,9 @@ in
     ];
     running = true;
 
-    config = {
-      "limits.memory" = mem.limit;
-      "limits.memory.swap" = mem.swap;
-      "limits.memory.oom_priority" = mem.oomPriority;
-    };
+    # Resource limits come from inventory.nix `memory`; unset knobs inherit the
+    # shared `container` profile (see that table's comment for the policy).
+    config = inv.memoryConfig "backup";
 
     depends_on = [ "incus_storage_volume.backup_data" ];
 

@@ -72,13 +72,24 @@ E1 and E2 touch disjoint instances and can be treated as one rebalance
 experiment. Run E3/E4 only after the cache limits have settled, and E5 only in
 `dev`.
 
+E1–E5 are settled as of 2026-12-18 (verdicts in each section below; E6/E9
+deferred or rejected). The steady state is the nix-workloads-94k minimal
+override policy; only E6's Loki-ingestion remainder stays open.
+
 ## Baseline
 
-- Host: `rpi5-8gb`, 8 GiB RAM, zram 50 % zstd, `psi=1`, KSM off, per-guest
-  Alloy present.
-- Per-instance hard limits and swap caps live in `inventory.nix` (`memory`).
+- Host: `rpi5-8gb`, 8 GiB RAM, zram 50 % zstd (defaults), KSM off (measured and
+  rejected, E7). The shared `container` profile gives every instance a hard
+  3072 MiB ceiling (board budget 6144 / 2), default swap behaviour and
+  `oom_priority` 0.
+- Per-instance overrides live in `inventory.nix` (`memory`) and exist only
+  where a measurement or the E5-validated OOM ordering justifies them
+  (nix-workloads-94k): measured working-level caps for the criticals
+  (mosquitto, zigbee2mqtt, home-assistant, monitoring), swap caps + OOM
+  ordering for identity (kanidm, step-ca), kill-first for batch work
+  (backup, attic). Everything else inherits the profile.
 - Dashboards: `density` and `pressure`; the `pressure` text panel lists the
-  negative-effect signals.
+  negative-effect signals and the steady-state actions.
 
 ### Cache snapshot (5 min rates, post-limit-change)
 
@@ -104,7 +115,7 @@ and re-read, so the cache is smaller than the working set.
 
 ### E1 — Give cache back to the refaulting instances
 
-Status: `nix-workloads-qtk` (E1/E2 share one bead).
+Status: `nix-workloads-qtk` (closed 2026-12-18: kept-in-part, retired elsewhere).
 
 - **Hypothesis:** monitoring, zigbee2mqtt, backup, step-ca and mosquitto need
   more cache than their limits allow.
@@ -120,9 +131,18 @@ Status: `nix-workloads-qtk` (E1/E2 share one bead).
   `320→384MiB` after monitoring showed 3.9 refault/s with 432 MiB
   `active_file`, and kanidm 0.76 refault/s with 27 `memory.max` events/h.
 
+**Verdict (2026-12-18, bead qtk):** kept for the four measured/critical guests
+(mosquitto 448, zigbee2mqtt 1024, home-assistant 1280, monitoring 2048 — all
+refault-free at those levels per the 2026-10-18 check-ins). The remaining
+raises (backup, step-ca, kanidm) are retired by the nix-workloads-94k.2
+deletion pass: their measured refaults and `memory.max` events were
+cap-induced, and the shared `container` profile's 3072 MiB hard ceiling on
+rpi5-8gb is higher than any raised value, so deleting the override fixes the
+pressure with less config. `inventory.nix` `memory` matches this.
+
 ### E2 — Reclaim cold cache from the quiet instances
 
-Status: `nix-workloads-qtk` (E1/E2 share one bead).
+Status: `nix-workloads-qtk` (closed 2026-12-18: trims retired by deletion).
 
 - **Hypothesis:** attic, homepage, node-red, kanidm and home-assistant hold
   large `inactive_file` with zero refaults, so their limits can shrink.
@@ -132,9 +152,16 @@ Status: `nix-workloads-qtk` (E1/E2 share one bead).
 - **Guardrail:** refault > 0 sustained or any OOM means the trim was too far.
 - **Rollback:** revert the `memory` table in `inventory.nix`.
 
+**Verdict (2026-12-18, bead qtk):** the home-assistant trim (→1280 MiB) held
+and is kept; the other trims are retired by the 94k.2 deletion pass — the
+check-ins recorded small refaults on the trimmed guests (attic, homepage,
+node-red, kanidm), which is exactly the guardrail firing, and with the
+profile ceiling at 3072 MiB the trims buy nothing the global allocator
+doesn't already do. Deleting the overrides resolves the trims.
+
 ### E3 — zram is the swap budget; prove it absorbs a little more
 
-Status: `nix-workloads-640`.
+Status: `nix-workloads-640` (closed 2026-12-18: revert confirmed as final).
 
 - **Hypothesis:** the host can use more zram before the containers need more
   RAM, without touching the NVMe.
@@ -145,9 +172,16 @@ Status: `nix-workloads-640`.
   rising `pswpout` plus flat zram means disk swap, not zram.
 - **Rollback:** revert the swap value.
 
+**Verdict (2026-12-18, bead 640):** the revert (monitoring back to 256 MiB
+swap) is confirmed as final. The applied window was harmless (swap
+events/high/max/fail all 0, ~167 MiB used) but unjustified: nothing needed
+the extra budget. Any future re-raise is a new experiment with its own
+measurement plan; `inventory.nix` monitoring swap matches the verdict.
+
 ### E4 — zram tuning: memoryPercent and swappiness
 
-Status: `nix-workloads-e10` (blocked on E1/E2).
+Status: `nix-workloads-e10` (closed 2026-12-18: declined under the
+minimal-tuning policy).
 
 - **Hypothesis:** 50 % zram with default swappiness under-uses the compressed
   swap that is already paid for.
@@ -158,9 +192,21 @@ Status: `nix-workloads-e10` (blocked on E1/E2).
   rise.
 - **Rollback:** revert `modules/zram.nix` / sysctls.
 
+**Verdict (2026-12-18, bead e10):** declined. The recorded windows show PSI
+memory/io ~0, zero OOM kills and zram using ~1.2 GiB of the ~4 GiB device at
+defaults - there is no measured need, and re-running would re-add exactly the
+tuning nix-workloads-94k removes. Host `zram.nix` stays at defaults
+(`memoryPercent = 50`, no swappiness override). Revisit only if PSI or zram
+pressure appears under the minimal config.
+
 ### E5 — OOM policy under real pressure (dev first)
 
-Status: `nix-workloads-ybt`.
+Status: `nix-workloads-ybt` (closed 2026-10-24: validated in dev).
+
+**Disposition (2026-12-18):** the validated ordering (protect HA/MQTT/z2m and
+identity, sacrifice regenerable batch work first) is kept **verbatim** in
+`inventory.nix` `memory` — the 94k deletion pass removed limits and swap caps,
+not the ordering. Changing any `oomPriority` requires re-running E5 in dev.
 
 - **Hypothesis:** the chosen `oom_priority` ordering protects the smart-home
   services and sacrifices batch work first.
@@ -175,6 +221,13 @@ Status: `nix-workloads-ybt`.
 ### E6 — Replace or tune per-guest Alloy
 
 Status: `nix-workloads-6md` (deferred).
+
+**Disposition (2026-12-18):** the light-mode rollout already landed
+(commit `c2217ce`: `local.monitoring.mode = "light"` on nine guests —
+node_exporter + journal upload + a central app exporter, scraped by the
+monitoring workload; `inventory.nix` `metrics`). What remains open is Loki
+ingestion from `systemd-journal-remote` and the retention `chattr +C`
+treatment — that is what bead 6md stays deferred for.
 
 **Measured baseline** (cgroup `alloy.service`, per guest): RSS 99–219 MiB,
 `anon` 56–94 MiB, `file` 87–259 MiB, `current` 148–357 MiB. Fleet `anon`
@@ -292,7 +345,8 @@ Status: `nix-workloads-y6y` (closed: complete).
 
 ### E9 — Shared Nix store (design + reliability)
 
-Status: `nix-workloads-1pi` (deferred).
+Status: `nix-workloads-1pi` (closed: rejected — not reliable enough for the
+critical services; prototype in `dev` at most).
 
 - **Hypothesis:** a shared read-only store (with per-guest overlay) shares page
   cache and removes duplicate file cache across guests.

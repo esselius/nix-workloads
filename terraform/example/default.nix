@@ -6,7 +6,6 @@ let
   # any host-reserved range.
   inv = import ../../inventory.nix;
   staticIp = inv.ipFor config.local.env "example";
-  mem = inv.memory.example;
 in
 {
   # Skeleton workload. To add a new one, copy this directory:
@@ -28,11 +27,9 @@ in
     ];
     running = true;
 
-    config = {
-      "limits.memory" = mem.limit;
-      "limits.memory.swap" = mem.swap;
-      "limits.memory.oom_priority" = mem.oomPriority;
-    };
+    # Resource limits come from inventory.nix `memory`; unset knobs inherit the
+    # shared `container` profile (see that table's comment for the policy).
+    config = inv.memoryConfig "example";
 
     # Instance-level eth0 override. incus validates the instance device on its
     # own (it does not inherit the profile's `network`), so the full NIC has to

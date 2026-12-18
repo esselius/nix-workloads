@@ -5,7 +5,6 @@ let
   # trust the Esselius Root CA, so the issued certs are already trusted.
   inv = import ../../inventory.nix;
   staticIp = inv.ipFor config.local.env "step-ca";
-  mem = inv.memory.step-ca;
 in
 {
   resource.incus_instance.step-ca = {
@@ -22,12 +21,9 @@ in
     # lives on the rootfs (/var/lib/step-ca). Snapshot the instance itself so
     # `task snap`/`task restore-snap` cover it; the restic job remains the
     # off-host backup.
-    config = {
-      "limits.memory" = mem.limit;
-      "limits.memory.swap" = mem.swap;
-      "limits.memory.oom_priority" = mem.oomPriority;
-    }
-    // config.local.snapshotPolicies.daily;
+    # Resource limits come from inventory.nix `memory` (swap cap + OOM order
+    # only; the hard limit inherits the shared `container` profile).
+    config = inv.memoryConfig "step-ca" // config.local.snapshotPolicies.daily;
 
     # Instance-level eth0 override. incus validates the instance device on its
     # own (it does not inherit the profile's `network`), so the full NIC has to

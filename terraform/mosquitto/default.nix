@@ -3,7 +3,6 @@ let
   # Stable target for the MQTT clients (z2m/hass/nr/p1ib). See README Networking.
   inv = import ../../inventory.nix;
   staticIp = inv.ipFor config.local.env "mosquitto";
-  mem = inv.memory.mosquitto;
 in
 {
   resource.incus_instance.mosquitto = {
@@ -16,11 +15,9 @@ in
     ];
     running = true;
 
-    config = {
-      "limits.memory" = mem.limit;
-      "limits.memory.swap" = mem.swap;
-      "limits.memory.oom_priority" = mem.oomPriority;
-    };
+    # Resource limits come from inventory.nix `memory`; unset knobs inherit the
+    # shared `container` profile (see that table's comment for the policy).
+    config = inv.memoryConfig "mosquitto";
 
     # NOTE: security.nesting is intentionally off. The guest patches LXC's
     # distrobuilder generator so systemd credentials (the broker passwords)

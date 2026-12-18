@@ -5,7 +5,6 @@ let
   # oauth2-proxy -> Kanidm like the other web UIs.
   inv = import ../../inventory.nix;
   staticIp = inv.ipFor config.local.env "homepage";
-  mem = inv.memory.homepage;
 in
 {
   resource.incus_instance.homepage = {
@@ -18,11 +17,9 @@ in
     ];
     running = true;
 
-    config = {
-      "limits.memory" = mem.limit;
-      "limits.memory.swap" = mem.swap;
-      "limits.memory.oom_priority" = mem.oomPriority;
-    };
+    # Resource limits come from inventory.nix `memory`; unset knobs inherit the
+    # shared `container` profile (see that table's comment for the policy).
+    config = inv.memoryConfig "homepage";
 
     device = [
       {

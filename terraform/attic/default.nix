@@ -5,7 +5,6 @@ let
   # as `cache.int.esselius.dev` (an A record in the network zone).
   inv = import ../../inventory.nix;
   staticIp = inv.ipFor config.local.env "attic";
-  mem = inv.memory.attic;
 in
 {
   # Persistent volume for the cache: sqlite DB + chunked NAR storage. Mounted at
@@ -31,11 +30,9 @@ in
     ];
     running = true;
 
-    config = {
-      "limits.memory" = mem.limit;
-      "limits.memory.swap" = mem.swap;
-      "limits.memory.oom_priority" = mem.oomPriority;
-    };
+    # Resource limits come from inventory.nix `memory`; unset knobs inherit the
+    # shared `container` profile (see that table's comment for the policy).
+    config = inv.memoryConfig "attic";
 
     depends_on = [ "incus_storage_volume.attic_data" ];
 

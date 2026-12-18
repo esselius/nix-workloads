@@ -493,7 +493,9 @@ paths stay hot.
    it. If the guest needs a deviation from the common shape (no sops, extra
    `specialArgs`), add it to `guestMeta` in `flake.nix`. Otherwise nothing to
    register: both `nixosConfigurations` and `terranixConfigurations` are derived
-   from the `guests/` directory.
+   from the `guests/` directory. Resource limits default to the shared
+   `container` profile; add an entry to `inventory.nix` `memory` only with a
+   measured need or to protect a critical service (see that table's comment).
 3. `task check -- <name>`, then `task up -- <name>`, `task onboard -- <name>`,
    `task cache-push -- <name>` and `COPY=1 task deploy -- <name>` for the first
    deploy; later deploys are `task deploy -- <name>` and substitute only.

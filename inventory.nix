@@ -186,73 +186,86 @@ let
     };
   };
 
-  # Per-workload container memory allocation, keyed by service. `limit` is the
-  # hard cgroup max the instance may use (page cache included, so it can be
-  # above anonymous usage); `swap` allows that much zram-backed swap on top;
-  # `oomPriority` is the Incus OOM adjustment (-1000..1000). The shared
-  # `container` profile remains the fallback for anything not listed here.
+  # Per-workload container resource overrides, keyed by service. The shared
+  # `container` profile (modules/incus/profiles.nix in nix-homelab-hosts) is
+  # the default: on rpi5-8gb a hard `limits.memory` ceiling of 3072 MiB
+  # (board budget 6144 MiB / 2), default swap behaviour, `oom_priority` 0 and
+  # `limits.cpu` 4. Overrides exist only where a measurement or the
+  # E5-validated OOM ordering justifies them (bead nix-workloads-94k):
+  #
+  #   * `limit` bounds a critical service's footprint at its measured,
+  #     refault-free working level (E1/E2 check-ins, EXPERIMENTS.md).
+  #   * `swap` caps the guest's share of the host's zram budget so one guest
+  #     cannot eat it under pressure.
+  #   * `oomPriority` is the incus OOM adjustment (-1000..1000): negative
+  #     protects the smart-home/identity chain, positive sacrifices
+  #     regenerable work first. This ordering is load-bearing (E5, bead ybt) -
+  #     keep it verbatim unless E5 is re-validated.
+  #
+  # A workload not listed here (or a knob left unset) simply inherits the
+  # profile. See `memoryConfig` below for the incus keys it maps to.
   memory = {
-    edge = {
-      limit = "256MiB";
-      swap = "64MiB";
-      oomPriority = "0";
-    };
-    example = {
-      limit = "256MiB";
-      swap = "64MiB";
-      oomPriority = "0";
-    };
+    # Lights path: highest protection; measured refault-free at 448 MiB.
     mosquitto = {
       limit = "448MiB";
       swap = "64MiB";
       oomPriority = "-300";
     };
-    monitoring = {
-      limit = "2048MiB";
-      swap = "256MiB";
-      oomPriority = "100";
-    };
-    kanidm = {
-      limit = "384MiB";
-      swap = "128MiB";
-      oomPriority = "-200";
-    };
-    step-ca = {
-      limit = "512MiB";
-      swap = "128MiB";
-      oomPriority = "-200";
-    };
-    node-red = {
-      limit = "384MiB";
-      swap = "128MiB";
-      oomPriority = "0";
-    };
+    # Lights/heating control; measured 3.86 refault/s at 768 MiB, none at 1024.
     zigbee2mqtt = {
       limit = "1024MiB";
       swap = "128MiB";
       oomPriority = "-200";
     };
-    backup = {
-      limit = "448MiB";
-      swap = "64MiB";
-      oomPriority = "300";
-    };
+    # The house itself; measured working set ~900 MiB, refault-free at 1280.
     home-assistant = {
       limit = "1280MiB";
       swap = "256MiB";
       oomPriority = "-200";
     };
-    attic = {
-      limit = "384MiB";
+    # Identity gates every login; protect from OOM and bound its zram share.
+    # Its hard limit was removed: the E1-era 384 MiB cap caused measured
+    # memory.max cache-capping that the profile ceiling eliminates.
+    kanidm = {
       swap = "128MiB";
+      oomPriority = "-200";
+    };
+    # Certificate issuance path; same protection rationale as kanidm.
+    step-ca = {
+      swap = "128MiB";
+      oomPriority = "-200";
+    };
+    # The only guest with sustained refaults even after raising (TSDB/Loki
+    # working set); swap 256 MiB is E3's final verdict. Its history is
+    # regenerable, so it dies before the criticals, after batch work.
+    monitoring = {
+      limit = "2048MiB";
+      swap = "256MiB";
+      oomPriority = "100";
+    };
+    # The restic repositories are the DR asset, but interrupted backups are
+    # drill-covered, so it is killed first under pressure.
+    backup = {
       oomPriority = "300";
     };
-    homepage = {
-      limit = "384MiB";
-      swap = "128MiB";
-      oomPriority = "0";
+    # Regenerable Nix cache, killed first alongside backup.
+    attic = {
+      oomPriority = "300";
     };
   };
+
+  # incus instance `config` keys for a workload's resource limits. A missing
+  # entry (or knob) inherits the shared `container` profile - see the comment
+  # on `memory` above.
+  memoryConfig =
+    name:
+    let
+      mem = memory.${name} or { };
+      opt = key: attr: if mem ? ${attr} then { ${key} = mem.${attr}; } else { };
+    in
+    opt "limits.memory" "limit"
+    // opt "limits.memory.swap" "swap"
+    // opt "limits.memory.oom_priority" "oomPriority";
 
   # Central-scrape metadata for guests in `light` monitoring mode: `node`
   # enables the guest's node_exporter target, `app` is the guest's application
@@ -308,6 +321,7 @@ in
     envs
     services
     memory
+    memoryConfig
     metrics
     hostFor
     ;

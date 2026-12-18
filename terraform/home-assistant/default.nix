@@ -5,7 +5,6 @@ let
   # `home-assistant.int.esselius.dev` (an A record in the network zone).
   inv = import ../../inventory.nix;
   staticIp = inv.ipFor config.local.env "home-assistant";
-  mem = inv.memory.home-assistant;
 in
 {
   # Persistent volume for the whole HA config dir (configuration.yaml, .storage,
@@ -50,11 +49,9 @@ in
     ];
     running = true;
 
-    config = {
-      "limits.memory" = mem.limit;
-      "limits.memory.swap" = mem.swap;
-      "limits.memory.oom_priority" = mem.oomPriority;
-    };
+    # Resource limits come from inventory.nix `memory`; unset knobs inherit the
+    # shared `container` profile (see that table's comment for the policy).
+    config = inv.memoryConfig "home-assistant";
 
     depends_on = [
       "incus_storage_volume.home_assistant_data"

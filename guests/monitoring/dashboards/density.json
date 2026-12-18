@@ -2,12 +2,21 @@
   "uid": "density",
   "title": "Capacity / Density",
   "description": "Host and per-instance memory, KSM, zram, PSI and btrfs capacity. Use this while testing density changes.",
-  "tags": ["capacity", "density", "incus", "memory", "storage"],
+  "tags": [
+    "capacity",
+    "density",
+    "incus",
+    "memory",
+    "storage"
+  ],
   "timezone": "browser",
   "schemaVersion": 39,
   "version": 1,
   "refresh": "30s",
-  "time": { "from": "now-24h", "to": "now" },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
   "templating": {
     "list": [
       {
@@ -42,13 +51,24 @@
         "name": "instance",
         "label": "Instance",
         "type": "query",
-        "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+        },
         "query": "label_values(incus_memory_MemTotal_bytes{host=~\"$host\"}, name)",
         "definition": "label_values(incus_memory_MemTotal_bytes{host=~\"$host\"}, name)",
         "includeAll": true,
         "multi": true,
         "allValue": ".*",
-        "current": { "selected": true, "text": ["All"], "value": ["$__all"] },
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
         "refresh": 2,
         "sort": 1,
         "hide": 0,
@@ -61,7 +81,10 @@
     "list": [
       {
         "builtIn": 1,
-        "datasource": { "type": "grafana", "uid": "-- Grafana --" },
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
         "enable": true,
         "hide": true,
         "iconColor": "rgba(0, 211, 255, 1)",
@@ -76,8 +99,16 @@
       "type": "stat",
       "title": "Host memory used",
       "description": "MemTotal minus MemAvailable. Includes page cache.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 0
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "percent",
@@ -87,17 +118,43 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": null },
-              { "color": "orange", "value": 80 },
-              { "color": "red", "value": 90 }
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
             ]
           }
         },
         "overrides": []
       },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto", "textMode": "auto" },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
       "targets": [
-        { "refId": "A", "expr": "(1 - sum(node_memory_MemAvailable_bytes{host=~\"$host\", node_type=\"host\"}) / sum(node_memory_MemTotal_bytes{host=~\"$host\", node_type=\"host\"})) * 100", "instant": true }
+        {
+          "refId": "A",
+          "expr": "(1 - sum(node_memory_MemAvailable_bytes{host=~\"$host\", node_type=\"host\"}) / sum(node_memory_MemTotal_bytes{host=~\"$host\", node_type=\"host\"})) * 100",
+          "instant": true
+        }
       ]
     },
     {
@@ -105,12 +162,43 @@
       "type": "stat",
       "title": "Host available",
       "description": "MemAvailable: reclaimable cache included, so this is the useful headroom.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
-      "fieldConfig": { "defaults": { "unit": "bytes", "decimals": 1 }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto", "textMode": "auto" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
       "targets": [
-        { "refId": "A", "expr": "sum(node_memory_MemAvailable_bytes{host=~\"$host\", node_type=\"host\"})", "instant": true }
+        {
+          "refId": "A",
+          "expr": "sum(node_memory_MemAvailable_bytes{host=~\"$host\", node_type=\"host\"})",
+          "instant": true
+        }
       ]
     },
     {
@@ -118,12 +206,43 @@
       "type": "stat",
       "title": "Host anonymous",
       "description": "Anonymous pages. This is the memory KSM can deduplicate; page cache is excluded.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
-      "fieldConfig": { "defaults": { "unit": "bytes", "decimals": 1 }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto", "textMode": "auto" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
       "targets": [
-        { "refId": "A", "expr": "sum(node_memory_AnonPages_bytes{host=~\"$host\", node_type=\"host\"})", "instant": true }
+        {
+          "refId": "A",
+          "expr": "sum(node_memory_AnonPages_bytes{host=~\"$host\", node_type=\"host\"})",
+          "instant": true
+        }
       ]
     },
     {
@@ -131,12 +250,43 @@
       "type": "stat",
       "title": "Host file cache",
       "description": "Reclaimable page cache. Shared volumes and consolidating guests reduce duplication here.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
-      "fieldConfig": { "defaults": { "unit": "bytes", "decimals": 1 }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto", "textMode": "auto" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
       "targets": [
-        { "refId": "A", "expr": "sum(node_memory_Cached_bytes{host=~\"$host\", node_type=\"host\"})", "instant": true }
+        {
+          "refId": "A",
+          "expr": "sum(node_memory_Cached_bytes{host=~\"$host\", node_type=\"host\"})",
+          "instant": true
+        }
       ]
     },
     {
@@ -144,12 +294,43 @@
       "type": "stat",
       "title": "Swap used",
       "description": "zram is the only swap device.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
-      "fieldConfig": { "defaults": { "unit": "bytes", "decimals": 1 }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto", "textMode": "auto" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
       "targets": [
-        { "refId": "A", "expr": "sum(node_memory_SwapTotal_bytes{host=~\"$host\", node_type=\"host\"} - node_memory_SwapFree_bytes{host=~\"$host\", node_type=\"host\"})", "instant": true }
+        {
+          "refId": "A",
+          "expr": "sum(node_memory_SwapTotal_bytes{host=~\"$host\", node_type=\"host\"} - node_memory_SwapFree_bytes{host=~\"$host\", node_type=\"host\"})",
+          "instant": true
+        }
       ]
     },
     {
@@ -157,12 +338,43 @@
       "type": "stat",
       "title": "zram saved",
       "description": "Uncompressed bytes minus compressed bytes currently stored in zram. Effective RAM savings are smaller than this, but this shows the compression gain.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 0 },
-      "fieldConfig": { "defaults": { "unit": "bytes", "decimals": 1 }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto", "textMode": "auto" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
       "targets": [
-        { "refId": "A", "expr": "sum(node_zram_orig_data_bytes{host=~\"$host\"}) - sum(node_zram_compr_data_bytes{host=~\"$host\"}) or vector(0)", "instant": true }
+        {
+          "refId": "A",
+          "expr": "sum(node_zram_orig_data_bytes{host=~\"$host\"}) - sum(node_zram_compr_data_bytes{host=~\"$host\"}) or vector(0)",
+          "instant": true
+        }
       ]
     },
     {
@@ -170,65 +382,44 @@
       "type": "stat",
       "title": "zram ratio",
       "description": "Original data divided by compressed data. Higher is better; watch PSI when raising swappiness.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 4 },
-      "fieldConfig": { "defaults": { "unit": "short", "decimals": 1, "min": 0 }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto", "textMode": "auto" },
-      "targets": [
-        { "refId": "A", "expr": "sum(node_zram_orig_data_bytes{host=~\"$host\"}) / clamp_min(sum(node_zram_compr_data_bytes{host=~\"$host\"}), 1) or vector(0)", "instant": true }
-      ]
-    },
-    {
-      "id": 8,
-      "type": "stat",
-      "title": "KSM saved (gross)",
-      "description": "pages_sharing * 4 KiB. KSM only merges anonymous pages and only when the daemon is running.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 4 },
-      "fieldConfig": { "defaults": { "unit": "bytes", "decimals": 1 }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto", "textMode": "auto" },
-      "targets": [
-        { "refId": "A", "expr": "sum(node_ksmd_pages_sharing{host=~\"$host\"}) * 4096 or vector(0)", "instant": true }
-      ]
-    },
-    {
-      "id": 9,
-      "type": "stat",
-      "title": "KSM net profit",
-      "description": "Kernel general_profit: savings minus rmap metadata. Negative means KSM is costing memory.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 4 },
-      "fieldConfig": { "defaults": { "unit": "bytes", "decimals": 1 }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto", "textMode": "auto" },
-      "targets": [
-        { "refId": "A", "expr": "sum(node_ksmd_general_profit_bytes{host=~\"$host\"}) or vector(0)", "instant": true }
-      ]
-    },
-    {
-      "id": 10,
-      "type": "stat",
-      "title": "KSM daemon",
-      "description": "0 = stopped, 1 = running. Enabling hardware.ksm alone is not enough for containers: services also need MemoryKSM=yes (or madvise).",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 4 },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 4
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "min": 0,
-          "max": 1,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              { "color": "red", "value": null },
-              { "color": "green", "value": 1 }
-            ]
-          }
+          "decimals": 1,
+          "min": 0
         },
         "overrides": []
       },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "none", "justifyMode": "auto", "orientation": "auto", "textMode": "auto" },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
       "targets": [
-        { "refId": "A", "expr": "max(node_ksmd_run{host=~\"$host\"}) or vector(0)", "instant": true }
+        {
+          "refId": "A",
+          "expr": "sum(node_zram_orig_data_bytes{host=~\"$host\"}) / clamp_min(sum(node_zram_compr_data_bytes{host=~\"$host\"}), 1) or vector(0)",
+          "instant": true
+        }
       ]
     },
     {
@@ -236,12 +427,43 @@
       "type": "stat",
       "title": "Container anonymous",
       "description": "Sum of active + inactive anonymous bytes across all instances.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 4 },
-      "fieldConfig": { "defaults": { "unit": "bytes", "decimals": 1 }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto", "textMode": "auto" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
       "targets": [
-        { "refId": "A", "expr": "sum(incus_memory_Active_anon_bytes{host=~\"$host\", name=~\"$instance\", type=\"container\"} + incus_memory_Inactive_anon_bytes{host=~\"$host\", name=~\"$instance\", type=\"container\"}) or vector(0)", "instant": true }
+        {
+          "refId": "A",
+          "expr": "sum(incus_memory_Active_anon_bytes{host=~\"$host\", name=~\"$instance\", type=\"container\"} + incus_memory_Inactive_anon_bytes{host=~\"$host\", name=~\"$instance\", type=\"container\"}) or vector(0)",
+          "instant": true
+        }
       ]
     },
     {
@@ -249,12 +471,43 @@
       "type": "stat",
       "title": "Container file cache",
       "description": "Sum of active + inactive file bytes across all instances. Shared inodes reduce this.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 4 },
-      "fieldConfig": { "defaults": { "unit": "bytes", "decimals": 1 }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto", "textMode": "auto" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
       "targets": [
-        { "refId": "A", "expr": "sum(incus_memory_Active_file_bytes{host=~\"$host\", name=~\"$instance\", type=\"container\"} + incus_memory_Inactive_file_bytes{host=~\"$host\", name=~\"$instance\", type=\"container\"}) or vector(0)", "instant": true }
+        {
+          "refId": "A",
+          "expr": "sum(incus_memory_Active_file_bytes{host=~\"$host\", name=~\"$instance\", type=\"container\"} + incus_memory_Inactive_file_bytes{host=~\"$host\", name=~\"$instance\", type=\"container\"}) or vector(0)",
+          "instant": true
+        }
       ]
     },
     {
@@ -262,19 +515,56 @@
       "type": "stat",
       "title": "OOM kills (1h)",
       "description": "Instance cgroup OOM kills in the last hour.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 8 },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 8
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "short",
           "decimals": 0,
-          "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "red", "value": 1 } ] }
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
         },
         "overrides": []
       },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto", "textMode": "auto" },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
       "targets": [
-        { "refId": "A", "expr": "sum(increase(incus_memory_OOM_kills_total{host=~\"$host\", name=~\"$instance\", type=\"container\"}[1h])) or vector(0)", "instant": true }
+        {
+          "refId": "A",
+          "expr": "sum(increase(incus_memory_OOM_kills_total{host=~\"$host\", name=~\"$instance\", type=\"container\"}[1h])) or vector(0)",
+          "instant": true
+        }
       ]
     },
     {
@@ -282,12 +572,44 @@
       "type": "stat",
       "title": "PSI memory full",
       "description": "Rate of memory stalls where all tasks are stalled. Requires psi=1 on the host kernel command line.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 8 },
-      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "decimals": 1 }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto", "textMode": "auto" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
       "targets": [
-        { "refId": "A", "expr": "rate(node_pressure_memory_stalled_seconds_total{host=~\"$host\", node_type=\"host\"}[5m]) * 100 or vector(0)", "instant": true }
+        {
+          "refId": "A",
+          "expr": "rate(node_pressure_memory_stalled_seconds_total{host=~\"$host\", node_type=\"host\"}[5m]) * 100 or vector(0)",
+          "instant": true
+        }
       ]
     },
     {
@@ -295,12 +617,43 @@
       "type": "stat",
       "title": "Small-instance anon",
       "description": "Anonymous memory across all instances except home-assistant and monitoring. These are the instances where replacing per-guest Alloy shows up first.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 8 },
-      "fieldConfig": { "defaults": { "unit": "bytes", "decimals": 1 }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto", "textMode": "auto" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
       "targets": [
-        { "refId": "A", "expr": "sum(incus_memory_Active_anon_bytes{host=~\"$host\", name=~\"$instance\", type=\"container\",name!~\"home-assistant|monitoring\"} + incus_memory_Inactive_anon_bytes{host=~\"$host\", name=~\"$instance\", type=\"container\",name!~\"home-assistant|monitoring\"}) or vector(0)", "instant": true }
+        {
+          "refId": "A",
+          "expr": "sum(incus_memory_Active_anon_bytes{host=~\"$host\", name=~\"$instance\", type=\"container\",name!~\"home-assistant|monitoring\"} + incus_memory_Inactive_anon_bytes{host=~\"$host\", name=~\"$instance\", type=\"container\",name!~\"home-assistant|monitoring\"}) or vector(0)",
+          "instant": true
+        }
       ]
     },
     {
@@ -308,12 +661,43 @@
       "type": "stat",
       "title": "Running instances",
       "description": "Count of containers reporting Incus memory metrics.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 8 },
-      "fieldConfig": { "defaults": { "unit": "short", "decimals": 0 }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "none", "justifyMode": "auto", "orientation": "auto", "textMode": "auto" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
       "targets": [
-        { "refId": "A", "expr": "count(incus_memory_MemTotal_bytes{host=~\"$host\", name=~\"$instance\", type=\"container\"}) or vector(0)", "instant": true }
+        {
+          "refId": "A",
+          "expr": "count(incus_memory_MemTotal_bytes{host=~\"$host\", name=~\"$instance\", type=\"container\"}) or vector(0)",
+          "instant": true
+        }
       ]
     },
     {
@@ -321,19 +705,70 @@
       "type": "timeseries",
       "title": "Host memory composition",
       "description": "Stacked anonymous, page cache, kernel and shmem.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 12
+      },
       "fieldConfig": {
-        "defaults": { "unit": "bytes", "min": 0, "custom": { "stacking": { "mode": "normal", "group": "A" }, "fillOpacity": 35, "lineWidth": 1 } },
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "fillOpacity": 35,
+            "lineWidth": 1
+          }
+        },
         "overrides": []
       },
-      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
       "targets": [
-        { "refId": "A", "expr": "node_memory_AnonPages_bytes{host=~\"$host\", node_type=\"host\"}", "legendFormat": "{{host}} anon" },
-        { "refId": "B", "expr": "node_memory_Cached_bytes{host=~\"$host\", node_type=\"host\"}", "legendFormat": "{{host}} file cache" },
-        { "refId": "C", "expr": "node_memory_KReclaimable_bytes{host=~\"$host\", node_type=\"host\"}", "legendFormat": "{{host}} kernel reclaimable" },
-        { "refId": "D", "expr": "node_memory_SUnreclaim_bytes{host=~\"$host\", node_type=\"host\"}", "legendFormat": "{{host}} kernel unreclaimable" },
-        { "refId": "E", "expr": "node_memory_Shmem_bytes{host=~\"$host\", node_type=\"host\"}", "legendFormat": "{{host}} shmem" }
+        {
+          "refId": "A",
+          "expr": "node_memory_AnonPages_bytes{host=~\"$host\", node_type=\"host\"}",
+          "legendFormat": "{{host}} anon"
+        },
+        {
+          "refId": "B",
+          "expr": "node_memory_Cached_bytes{host=~\"$host\", node_type=\"host\"}",
+          "legendFormat": "{{host}} file cache"
+        },
+        {
+          "refId": "C",
+          "expr": "node_memory_KReclaimable_bytes{host=~\"$host\", node_type=\"host\"}",
+          "legendFormat": "{{host}} kernel reclaimable"
+        },
+        {
+          "refId": "D",
+          "expr": "node_memory_SUnreclaim_bytes{host=~\"$host\", node_type=\"host\"}",
+          "legendFormat": "{{host}} kernel unreclaimable"
+        },
+        {
+          "refId": "E",
+          "expr": "node_memory_Shmem_bytes{host=~\"$host\", node_type=\"host\"}",
+          "legendFormat": "{{host}} shmem"
+        }
       ]
     },
     {
@@ -341,14 +776,57 @@
       "type": "timeseries",
       "title": "Host memory used vs available",
       "description": "Used includes page cache, so watch the gap to MemAvailable for real headroom.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
-      "fieldConfig": { "defaults": { "unit": "bytes", "min": 0, "custom": { "fillOpacity": 10, "lineWidth": 2 } }, "overrides": [] },
-      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "min"] }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 2
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "min"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
       "targets": [
-        { "refId": "A", "expr": "node_memory_MemTotal_bytes{host=~\"$host\", node_type=\"host\"} - node_memory_MemAvailable_bytes{host=~\"$host\", node_type=\"host\"}", "legendFormat": "{{host}} used" },
-        { "refId": "B", "expr": "node_memory_MemAvailable_bytes{host=~\"$host\", node_type=\"host\"}", "legendFormat": "{{host}} available" },
-        { "refId": "C", "expr": "node_memory_MemTotal_bytes{host=~\"$host\", node_type=\"host\"}", "legendFormat": "{{host}} total" }
+        {
+          "refId": "A",
+          "expr": "node_memory_MemTotal_bytes{host=~\"$host\", node_type=\"host\"} - node_memory_MemAvailable_bytes{host=~\"$host\", node_type=\"host\"}",
+          "legendFormat": "{{host}} used"
+        },
+        {
+          "refId": "B",
+          "expr": "node_memory_MemAvailable_bytes{host=~\"$host\", node_type=\"host\"}",
+          "legendFormat": "{{host}} available"
+        },
+        {
+          "refId": "C",
+          "expr": "node_memory_MemTotal_bytes{host=~\"$host\", node_type=\"host\"}",
+          "legendFormat": "{{host}} total"
+        }
       ]
     },
     {
@@ -356,61 +834,62 @@
       "type": "timeseries",
       "title": "Swap and zram",
       "description": "zram is compressed swap. mem_used is the RAM actually held by compressed pages.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
-      "fieldConfig": { "defaults": { "unit": "bytes", "min": 0, "custom": { "fillOpacity": 15, "lineWidth": 2 } }, "overrides": [] },
-      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 20
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 15,
+            "lineWidth": 2
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
       "targets": [
-        { "refId": "A", "expr": "node_zram_orig_data_bytes{host=~\"$host\"}", "legendFormat": "{{host}} zram original" },
-        { "refId": "B", "expr": "node_zram_compr_data_bytes{host=~\"$host\"}", "legendFormat": "{{host}} zram compressed" },
-        { "refId": "C", "expr": "node_zram_mem_used_bytes{host=~\"$host\"}", "legendFormat": "{{host}} zram in RAM" },
-        { "refId": "D", "expr": "node_memory_SwapTotal_bytes{host=~\"$host\", node_type=\"host\"} - node_memory_SwapFree_bytes{host=~\"$host\", node_type=\"host\"}", "legendFormat": "{{host}} swap used" }
-      ]
-    },
-    {
-      "id": 18,
-      "type": "timeseries",
-      "title": "KSM pages",
-      "description": "pages_sharing is the number of duplicate pages eliminated. Run must be 1 and pages must be marked mergeable.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
-      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "fillOpacity": 10, "lineWidth": 2 } }, "overrides": [] },
-      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi", "sort": "desc" } },
-      "targets": [
-        { "refId": "A", "expr": "node_ksmd_pages_shared{host=~\"$host\"}", "legendFormat": "{{host}} shared" },
-        { "refId": "B", "expr": "node_ksmd_pages_sharing{host=~\"$host\"}", "legendFormat": "{{host}} sharing (saved pages)" },
-        { "refId": "C", "expr": "node_ksmd_pages_unshared{host=~\"$host\"}", "legendFormat": "{{host}} unshared" },
-        { "refId": "D", "expr": "node_ksmd_pages_volatile{host=~\"$host\"}", "legendFormat": "{{host}} volatile" }
-      ]
-    },
-    {
-      "id": 19,
-      "type": "timeseries",
-      "title": "KSM saved vs net profit",
-      "description": "Gross saved = pages_sharing * 4 KiB. Net profit subtracts rmap metadata; keep only if net is positive.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 28 },
-      "fieldConfig": { "defaults": { "unit": "bytes", "custom": { "fillOpacity": 10, "lineWidth": 2 } }, "overrides": [] },
-      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "min"] }, "tooltip": { "mode": "multi", "sort": "desc" } },
-      "targets": [
-        { "refId": "A", "expr": "node_ksmd_pages_sharing{host=~\"$host\"} * 4096", "legendFormat": "{{host}} gross saved" },
-        { "refId": "B", "expr": "node_ksmd_general_profit_bytes{host=~\"$host\"}", "legendFormat": "{{host}} net profit" }
-      ]
-    },
-    {
-      "id": 20,
-      "type": "timeseries",
-      "title": "KSM COW and scans",
-      "description": "COW happens when a process writes a merged page. Rising COW means KSM is adding write cost.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 28 },
-      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "fillOpacity": 10, "lineWidth": 2 } }, "overrides": [] },
-      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi", "sort": "desc" } },
-      "targets": [
-        { "refId": "A", "expr": "rate(node_vmstat_cow_ksm{host=~\"$host\", node_type=\"host\"}[5m])", "legendFormat": "{{host}} COW / s" },
-        { "refId": "B", "expr": "rate(node_ksmd_full_scans_total{host=~\"$host\"}[5m])", "legendFormat": "{{host}} full scans / s" },
-        { "refId": "C", "expr": "node_ksmd_pages_to_scan{host=~\"$host\"}", "legendFormat": "{{host}} pages to scan" },
-        { "refId": "D", "expr": "node_ksmd_sleep_seconds{host=~\"$host\"}", "legendFormat": "{{host}} sleep seconds" }
+        {
+          "refId": "A",
+          "expr": "node_zram_orig_data_bytes{host=~\"$host\"}",
+          "legendFormat": "{{host}} zram original"
+        },
+        {
+          "refId": "B",
+          "expr": "node_zram_compr_data_bytes{host=~\"$host\"}",
+          "legendFormat": "{{host}} zram compressed"
+        },
+        {
+          "refId": "C",
+          "expr": "node_zram_mem_used_bytes{host=~\"$host\"}",
+          "legendFormat": "{{host}} zram in RAM"
+        },
+        {
+          "refId": "D",
+          "expr": "node_memory_SwapTotal_bytes{host=~\"$host\", node_type=\"host\"} - node_memory_SwapFree_bytes{host=~\"$host\", node_type=\"host\"}",
+          "legendFormat": "{{host}} swap used"
+        }
       ]
     },
     {
@@ -418,12 +897,51 @@
       "type": "timeseries",
       "title": "Per-instance anonymous memory",
       "description": "Active + inactive anonymous memory. This is what KSM can target.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 36 },
-      "fieldConfig": { "defaults": { "unit": "bytes", "min": 0, "custom": { "stacking": { "mode": "normal", "group": "A" }, "fillOpacity": 35, "lineWidth": 1 } }, "overrides": [] },
-      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 28
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "fillOpacity": 35,
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
       "targets": [
-        { "refId": "A", "expr": "incus_memory_Active_anon_bytes{host=~\"$host\", type=\"container\",name=~\"$instance\"} + incus_memory_Inactive_anon_bytes{host=~\"$host\", type=\"container\",name=~\"$instance\"}", "legendFormat": "{{host}} / {{name}}" }
+        {
+          "refId": "A",
+          "expr": "incus_memory_Active_anon_bytes{host=~\"$host\", type=\"container\",name=~\"$instance\"} + incus_memory_Inactive_anon_bytes{host=~\"$host\", type=\"container\",name=~\"$instance\"}",
+          "legendFormat": "{{host}} / {{name}}"
+        }
       ]
     },
     {
@@ -431,12 +949,51 @@
       "type": "timeseries",
       "title": "Per-instance file cache",
       "description": "Active + inactive file cache. Shared inodes / consolidation reduce this.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 36 },
-      "fieldConfig": { "defaults": { "unit": "bytes", "min": 0, "custom": { "stacking": { "mode": "normal", "group": "A" }, "fillOpacity": 35, "lineWidth": 1 } }, "overrides": [] },
-      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 28
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "fillOpacity": 35,
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
       "targets": [
-        { "refId": "A", "expr": "incus_memory_Active_file_bytes{host=~\"$host\", type=\"container\",name=~\"$instance\"} + incus_memory_Inactive_file_bytes{host=~\"$host\", type=\"container\",name=~\"$instance\"}", "legendFormat": "{{host}} / {{name}}" }
+        {
+          "refId": "A",
+          "expr": "incus_memory_Active_file_bytes{host=~\"$host\", type=\"container\",name=~\"$instance\"} + incus_memory_Inactive_file_bytes{host=~\"$host\", type=\"container\",name=~\"$instance\"}",
+          "legendFormat": "{{host}} / {{name}}"
+        }
       ]
     },
     {
@@ -444,12 +1001,47 @@
       "type": "timeseries",
       "title": "Per-instance memory used",
       "description": "MemTotal - MemAvailable per instance. Includes page cache, so compare with the anonymous panel.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 45 },
-      "fieldConfig": { "defaults": { "unit": "bytes", "min": 0, "custom": { "fillOpacity": 10, "lineWidth": 2 } }, "overrides": [] },
-      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 37
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 2
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
       "targets": [
-        { "refId": "A", "expr": "incus_memory_MemTotal_bytes{host=~\"$host\", type=\"container\",name=~\"$instance\"} - incus_memory_MemAvailable_bytes{host=~\"$host\", type=\"container\",name=~\"$instance\"}", "legendFormat": "{{host}} / {{name}}" }
+        {
+          "refId": "A",
+          "expr": "incus_memory_MemTotal_bytes{host=~\"$host\", type=\"container\",name=~\"$instance\"} - incus_memory_MemAvailable_bytes{host=~\"$host\", type=\"container\",name=~\"$instance\"}",
+          "legendFormat": "{{host}} / {{name}}"
+        }
       ]
     },
     {
@@ -457,13 +1049,52 @@
       "type": "timeseries",
       "title": "CPU: host and per-instance",
       "description": "Host CPU is percent of all cores. Instance CPU is percent of one core, so 400 = all four cores.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 45 },
-      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "custom": { "fillOpacity": 10, "lineWidth": 2 } }, "overrides": [] },
-      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 37
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 2
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
       "targets": [
-        { "refId": "A", "expr": "100 - (avg by (host) (rate(node_cpu_seconds_total{host=~\"$host\", mode=\"idle\",node_type=\"host\"}[5m])) * 100)", "legendFormat": "{{host}} host all cores" },
-        { "refId": "B", "expr": "sum by (host, name) (rate(incus_cpu_seconds_total{host=~\"$host\", type=\"container\",name=~\"$instance\"}[5m])) * 100", "legendFormat": "{{host}} / {{name}} one core" }
+        {
+          "refId": "A",
+          "expr": "100 - (avg by (host) (rate(node_cpu_seconds_total{host=~\"$host\", mode=\"idle\",node_type=\"host\"}[5m])) * 100)",
+          "legendFormat": "{{host}} host all cores"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (host, name) (rate(incus_cpu_seconds_total{host=~\"$host\", type=\"container\",name=~\"$instance\"}[5m])) * 100",
+          "legendFormat": "{{host}} / {{name}} one core"
+        }
       ]
     },
     {
@@ -471,15 +1102,62 @@
       "type": "timeseries",
       "title": "PSI pressure",
       "description": "Requires psi=1. Memory full > 0 is a strong signal to stop adding workloads or increase zram/KSM.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 53 },
-      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "custom": { "fillOpacity": 10, "lineWidth": 2 } }, "overrides": [] },
-      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 45
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 2
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
       "targets": [
-        { "refId": "A", "expr": "rate(node_pressure_memory_waiting_seconds_total{host=~\"$host\", node_type=\"host\"}[5m]) * 100", "legendFormat": "{{host}} memory some" },
-        { "refId": "B", "expr": "rate(node_pressure_memory_stalled_seconds_total{host=~\"$host\", node_type=\"host\"}[5m]) * 100", "legendFormat": "{{host}} memory full" },
-        { "refId": "C", "expr": "rate(node_pressure_io_stalled_seconds_total{host=~\"$host\", node_type=\"host\"}[5m]) * 100", "legendFormat": "{{host}} io full" },
-        { "refId": "D", "expr": "rate(node_pressure_cpu_waiting_seconds_total{host=~\"$host\", node_type=\"host\"}[5m]) * 100", "legendFormat": "{{host}} cpu some" }
+        {
+          "refId": "A",
+          "expr": "rate(node_pressure_memory_waiting_seconds_total{host=~\"$host\", node_type=\"host\"}[5m]) * 100",
+          "legendFormat": "{{host}} memory some"
+        },
+        {
+          "refId": "B",
+          "expr": "rate(node_pressure_memory_stalled_seconds_total{host=~\"$host\", node_type=\"host\"}[5m]) * 100",
+          "legendFormat": "{{host}} memory full"
+        },
+        {
+          "refId": "C",
+          "expr": "rate(node_pressure_io_stalled_seconds_total{host=~\"$host\", node_type=\"host\"}[5m]) * 100",
+          "legendFormat": "{{host}} io full"
+        },
+        {
+          "refId": "D",
+          "expr": "rate(node_pressure_cpu_waiting_seconds_total{host=~\"$host\", node_type=\"host\"}[5m]) * 100",
+          "legendFormat": "{{host}} cpu some"
+        }
       ]
     },
     {
@@ -487,12 +1165,47 @@
       "type": "timeseries",
       "title": "btrfs used by block group",
       "description": "Dedup or compression shows up as a reduction here. Metadata is DUP on this pool.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 53 },
-      "fieldConfig": { "defaults": { "unit": "bytes", "min": 0, "custom": { "fillOpacity": 10, "lineWidth": 2 } }, "overrides": [] },
-      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 45
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 2
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
       "targets": [
-        { "refId": "A", "expr": "node_btrfs_used_bytes{host=~\"$host\", node_type=\"host\"}", "legendFormat": "{{host}} {{block_group_type}}" }
+        {
+          "refId": "A",
+          "expr": "node_btrfs_used_bytes{host=~\"$host\", node_type=\"host\"}",
+          "legendFormat": "{{host}} {{block_group_type}}"
+        }
       ]
     },
     {
@@ -500,36 +1213,148 @@
       "type": "stat",
       "title": "Pool used",
       "description": "/persist btrfs filesystem usage.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 61 },
-      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "decimals": 1, "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "orange", "value": 80 }, { "color": "red", "value": 90 } ] } }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto", "textMode": "auto" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 53
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
       "targets": [
-        { "refId": "A", "expr": "(1 - sum(node_filesystem_avail_bytes{host=~\"$host\", mountpoint=\"/persist\"}) / sum(node_filesystem_size_bytes{host=~\"$host\", mountpoint=\"/persist\"})) * 100", "instant": true }
+        {
+          "refId": "A",
+          "expr": "(1 - sum(node_filesystem_avail_bytes{host=~\"$host\", mountpoint=\"/persist\"}) / sum(node_filesystem_size_bytes{host=~\"$host\", mountpoint=\"/persist\"})) * 100",
+          "instant": true
+        }
       ]
     },
     {
       "id": 28,
       "type": "stat",
       "title": "Pool free",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 61 },
-      "fieldConfig": { "defaults": { "unit": "bytes", "decimals": 1 }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto", "textMode": "auto" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 53
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
       "targets": [
-        { "refId": "A", "expr": "sum(node_filesystem_avail_bytes{host=~\"$host\", mountpoint=\"/persist\"})", "instant": true }
+        {
+          "refId": "A",
+          "expr": "sum(node_filesystem_avail_bytes{host=~\"$host\", mountpoint=\"/persist\"})",
+          "instant": true
+        }
       ]
     },
     {
       "id": 29,
       "type": "stat",
       "title": "btrfs data used",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 61 },
-      "fieldConfig": { "defaults": { "unit": "bytes", "decimals": 1 }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto", "textMode": "auto" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 12,
+        "y": 53
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
       "targets": [
-        { "refId": "A", "expr": "sum(node_btrfs_used_bytes{host=~\"$host\", node_type=\"host\",block_group_type=\"data\"})", "instant": true }
+        {
+          "refId": "A",
+          "expr": "sum(node_btrfs_used_bytes{host=~\"$host\", node_type=\"host\",block_group_type=\"data\"})",
+          "instant": true
+        }
       ]
     },
     {
@@ -537,12 +1362,43 @@
       "type": "stat",
       "title": "btrfs metadata used",
       "description": "Metadata is DUP (2x) on this pool.",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 61 },
-      "fieldConfig": { "defaults": { "unit": "bytes", "decimals": 1 }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto", "textMode": "auto" },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 53
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto"
+      },
       "targets": [
-        { "refId": "A", "expr": "sum(node_btrfs_used_bytes{host=~\"$host\", node_type=\"host\",block_group_type=\"metadata\"})", "instant": true }
+        {
+          "refId": "A",
+          "expr": "sum(node_btrfs_used_bytes{host=~\"$host\", node_type=\"host\",block_group_type=\"metadata\"})",
+          "instant": true
+        }
       ]
     },
     {
@@ -550,10 +1406,15 @@
       "type": "text",
       "title": "How to use this dashboard",
       "datasource": null,
-      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 66 },
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 58
+      },
       "options": {
         "mode": "markdown",
-        "content": "## Reading the signals\n\n- The **baseline** annotation marks the current 11-container state before any density experiment: per-guest Alloy present, KSM off (`node_ksmd_run=0`), zram at 50%, no limit changes.\n- **Host anonymous** is the main density constraint here; **file cache** is reclaimable and is reduced by shared inodes / consolidation.\n- **KSM saved** only becomes non-zero when `hardware.ksm.enable` is on **and** the workload's pages are marked mergeable (`MemoryKSM=yes` in the guest, or `MADV_MERGEABLE`). `KSM net profit` below zero means KSM is costing memory.\n- **zram saved** is compression gain, not guaranteed free RAM; watch **PSI memory full** and swap page rates for thrash.\n- **btrfs data used** drops when compression/dedup works. Dedup also increases `node_btrfs_used_bytes{block_group_type=\"metadata\"}` until old extents are freed.\n- **PSI panels are empty by design in the baseline.** PSI requires `psi=1` on the host kernel command line; enable it as a separate experiment so its effect is attributable.\n\n## Experiment log\n\n| Change | Watch |\n|---|---|\n| Remove/replace per-guest Alloy | Container anonymous + file cache, host available |\n| Consolidate guests | Per-instance anon/file, host file cache |\n| Enable KSM + `MemoryKSM=yes` | KSM saved/profit, COW/s, CPU, PSI |\n| Raise zram `memoryPercent` / swappiness | zram ratio/saved, swap used, PSI, CPU |\n| Run `duperemove`/`bees` | btrfs data used, metadata used, pool free, IO latency |\n| Share infra or offload monitoring/cache/backup | Container anon total, host anon, host available |\n| Enable `psi=1` on the host | PSI pressure panels |\n\nAdd a Grafana annotation before and after each change so the 24h window makes before/after comparison easy."
+        "content": "## Reading the signals\n\n- **Host anonymous** is the main memory constraint; **file cache** is reclaimable. The kernel balances page cache globally under pressure - hard caps (`limits.memory`) only matter where an override pins a guest in inventory.nix `memory`.\n- Overrides exist only where a measurement or the E5-validated OOM ordering justifies them: the criticals keep measured, refault-free caps (see the `memory` table comments), monitoring keeps 2048 MiB (the only sustained refaulter), and batch work (backup, attic) is killed first.\n- **zram saved** is compression gain, not guaranteed free RAM; watch **PSI memory full** and swap page rates for thrash.\n- **btrfs data used** drops when compression/dedup works. Dedup also increases `node_btrfs_used_bytes{block_group_type=\"metadata\"}` until old extents are freed.\n\nKSM was measured and rejected (E7, bead 44n) - its panels are gone. Further zram/swappiness tuning was declined under the minimal-tuning policy (E4, bead e10). Add a Grafana annotation before and after any future change so the 24h window makes before/after comparison easy."
       }
     }
   ]
