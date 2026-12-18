@@ -5,7 +5,8 @@ cluster (`rpi5-8gb` and `rpi5-4gb`; `inventory.nix` placement decides which
 host runs each workload). Every workload is currently placed on `rpi5-8gb`;
 `rpi5-4gb` is an idle spare and the rollback target for a stateful move. Because
 `backup` also runs on `rpi5-8gb`, losing that board loses the workloads and their
-backups together - the offsite copy is the outstanding mitigation. This repo
+backups together - an accepted risk (decided 2026-12-18; no offsite copy is
+planned). This repo
 does not configure the incus daemon or the Pi hosts - that lives in
 `github.com/esselius/nix-homelab-hosts`. Here we only declare the instances
 (terranix -> OpenTofu) and the NixOS systems that run inside them.
@@ -122,7 +123,8 @@ down.
 - Keep the two recovery layers separate. Restic (`modules/backup.nix`) is the
   backup: encrypted, deduplicated, application-consistent (HA's `pg_dump`) and
   drilled. It is off the guest but (since all workloads moved to `rpi5-8gb`) on
-  the same host until the offsite copy lands. Incus custom-volume snapshots are
+  the same host - losing that host loses workloads and backups together, an
+  accepted risk. Incus custom-volume snapshots are
   the local, crash-consistent rollback layer: policies in `terraform/common.nix`
   (`local.snapshotPolicies`), `task snap`/`task snapshots`/`task restore-snap`,
   and a `pre-deploy-*` snapshot in `task deploy` (`SNAPSHOT=0` skips it).
@@ -131,7 +133,8 @@ down.
   exception (its DB is on the rootfs) and deliberately snapshots its instance;
   `attic-data` is a regenerable cache and is not snapshotted. `backup-data` is
   snapshotted too, but that only protects against a bad `restic forget`/repo
-  corruption, not against losing the host - an offsite copy is still the gap.
+  corruption, not against losing the host - host loss losing the backups is an
+  accepted risk.
 - The USB Zigbee coordinator is physical, so a Zigbee2MQTT workload is pinned to
   the board the dongle is plugged into (never migrates with the instance). It can
   be a container: pass the host's `cdc_acm` node with a `unix-char` device

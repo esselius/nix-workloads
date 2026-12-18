@@ -797,5 +797,10 @@ same pattern as the Zigbee2MQTT frontend).
   failure: losing that board loses the workloads, their data volumes, the
   rollback snapshots and the restic repositories together. Moving `backup` off
   the host again is a `placement` change plus a volume copy (see "Moving a
-  stateful workload"). An offsite copy is the real mitigation and is still
-  outstanding (`nix-workloads-o1m`).
+  stateful workload"). No offsite copy will be made: losing `rpi5-8gb` loses
+  the workloads, the restic repositories and the host-local snapshots together,
+  and that is an **accepted risk** (decided 2026-12-18). The in-pair safety
+  net is the restore path itself: `task restore-test` and `task dr-restore`
+  verify the repositories and restores keep working, and
+  `nix-workloads-dso` isolates the repositories so one guest cannot destroy
+  another's backups.
