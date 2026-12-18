@@ -55,4 +55,4 @@
 
 export.auto: true
 sync:
-    remote: "git+https://git@github.com/esselius/nix-workloads.git"
+    remote: "git+ssh://git@github.com/esselius/nix-workloads.git"
