@@ -115,19 +115,40 @@ in
     listeners = [
       {
         port = 1883;
-        acl = [ "pattern readwrite #" ];
+        # NO listener-level ACL here: mosquitto applies rules outside user
+        # sections to *every* client, so a global `pattern readwrite #` would
+        # let even the restricted exporter account publish anywhere. Each
+        # user gets explicit rules instead - a user's rules then REPLACE the
+        # defaults, and the container test asserts the exporter is denied
+        # outside its topics (nix-workloads-udk).
         users = {
-          z2m.passwordFile = config.sops.secrets.mqtt_z2m.path;
-          hass.passwordFile = config.sops.secrets.mqtt_hass.path;
-          nr.passwordFile = config.sops.secrets.mqtt_nr.path;
-          p1ib.passwordFile = config.sops.secrets.mqtt_p1ib.path;
+          # The module renders user entries as `topic <entry>`, so entries are
+          # access-prefixed ("readwrite #", not "pattern readwrite #").
+          z2m = {
+            passwordFile = config.sops.secrets.mqtt_z2m.path;
+            acl = [ "readwrite #" ];
+          };
+          hass = {
+            passwordFile = config.sops.secrets.mqtt_hass.path;
+            acl = [ "readwrite #" ];
+          };
+          nr = {
+            passwordFile = config.sops.secrets.mqtt_nr.path;
+            acl = [ "readwrite #" ];
+          };
+          p1ib = {
+            passwordFile = config.sops.secrets.mqtt_p1ib.path;
+            acl = [ "readwrite #" ];
+          };
           # The exporter needs $SYS read access (`#` does not match `$SYS`) and
           # reads the Zigbee2MQTT topics for the mqtt-exporter in that guest.
+          # With no listener-level rule, these are the only topics it can
+          # touch - and they are explicitly read-only.
           exporter = {
             passwordFile = config.sops.secrets.mqtt_exporter.path;
             acl = [
-              "$SYS/#"
-              "zigbee2mqtt/#"
+              "read $SYS/#"
+              "read zigbee2mqtt/#"
             ];
           };
         };

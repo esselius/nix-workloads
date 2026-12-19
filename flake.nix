@@ -449,6 +449,243 @@
                 "name"
               ];
             };
+
+            # --- Layer-2 container tests (bead nix-workloads-udk) ----------
+            # One NixOS VM host runs the guest modules as a systemd-nspawn
+            # container (no incus/Colima/remotes; only a builder). Synthetic
+            # sops secrets are generated at test setup and bind-mounted in,
+            # so the tests prove the sops -> secret -> service wiring without
+            # production key material. `dev` env + modules/sops-env.nix give
+            # the container a keyFile at /etc/nix-workloads/dev-age.key, which
+            # the fixture bind-mounts - no keyFile override needed.
+            #
+            # Shared overrides for every tested container: no central
+            # monitoring (node_exporter/journal-upload/alloy would target an
+            # absent monitoring guest), no networkd (nspawn gives the
+            # container no eth0 to manage; assertions are loopback-only).
+            container-test-mosquitto = import ./lib/container-test.nix {
+              inherit lib;
+              pkgs = nixpkgs.legacyPackages.aarch64-linux;
+              name = "container-test-mosquitto";
+              containerName = "mosquitto";
+              specialArgs = (mkGuest "dev" "mosquitto" { }).specialArgs;
+              plainSecrets = ''
+                mqtt_z2m: test-z2m-password
+                mqtt_hass: test-hass-password
+                mqtt_nr: test-nr-password
+                mqtt_p1ib: test-p1ib-password
+                mqtt_exporter: test-exporter-password
+              '';
+              containerConfig =
+                { lib, ... }:
+                {
+                  imports = (mkGuest "dev" "mosquitto" { }).modules;
+                  local.monitoring.enable = lib.mkForce false;
+                  # Decrypt the synthetic fixture instead of the repo's dev
+                  # secrets (bound to the real dev age key).
+                  sops.defaultSopsFile = lib.mkForce "/etc/sops-test-secrets.yaml";
+                  sops.validateSopsFiles = lib.mkForce false;
+                  systemd.network.enable = lib.mkForce false;
+
+                  systemd.network.wait-online.enable = lib.mkForce false;
+                  # Clients on PATH for the assertions (the fleet resolves
+                  # them from the daemon's store path; the test does not
+                  # have to).
+                  environment.systemPackages = [
+                    nixpkgs.legacyPackages.aarch64-linux.mosquitto
+                  ];
+                };
+              testScript = ''
+                host.wait_until_succeeds(
+                    mcmd("systemctl is-active mosquitto"), timeout=180
+                    )
+                host.wait_until_succeeds(
+                    mcmd("systemctl is-active mosquitto-exporter"), timeout=60
+                    )
+
+                # sops-nix decrypted the synthetic fixture into /run/secrets
+                assert cont("cat /run/secrets/mqtt_z2m").strip() == "test-z2m-password"
+
+                # Allow path: z2m publishes, hass reads the retained message back
+                # (both per-user credentials from the fixture).
+                cont(
+                    "mosquitto_pub -h 127.0.0.1 -u z2m -P $(cat /run/secrets/mqtt_z2m) "
+                    "-t interaction/allow -m ping -r -q 1"
+                )
+                got = cont(
+                    "mosquitto_sub -h 127.0.0.1 -u hass -P $(cat /run/secrets/mqtt_hass) "
+                    "-t interaction/allow -C 1 -W 15"
+                ).strip()
+                assert got == "ping", f"subscribe got {got!r}"
+
+                # Deny path: the exporter account has rules for $SYS/# and
+                # zigbee2mqtt/# only - publishing to interaction/# must be
+                # refused by the broker's per-user ACL (machinectl propagates
+                # the command's exit status).
+                # Deny path: mosquitto_pub always exits 0, but with MQTT v5 a
+                # denied publish emits "Warning: Publish N failed: Not
+                # authorized." on stderr - assert on that text. The allow
+                # path above is observable without any of this: the retained
+                # message is actually delivered and read back.
+                denied1 = cont(
+                    "mosquitto_pub -V 5 -h 127.0.0.1 -u exporter "
+                    "-P $(cat /run/secrets/mqtt_exporter) "
+                    "-t interaction/allow -m nope -q 1 2>&1 || true"
+                )
+                denied2 = cont(
+                    "mosquitto_pub -V 5 -h 127.0.0.1 -u exporter "
+                    "-P $(cat /run/secrets/mqtt_exporter) "
+                    "-t zigbee2mqtt/test -m nope -q 1 2>&1 || true"
+                )
+                print(denied1, denied2)
+                assert "Not authorized" in denied1, f"exporter was allowed to publish to interaction/#: {denied1}"
+                assert "Not authorized" in denied2, f"exporter was allowed to publish to zigbee2mqtt/#: {denied2}"
+
+                # Persistence: a retained message survives a broker restart.
+                cont(
+                    "mosquitto_pub -h 127.0.0.1 -u z2m -P $(cat /run/secrets/mqtt_z2m) "
+                    "-t interaction/persist -m survive -r -q 1"
+                )
+                cont("systemctl restart mosquitto.service")
+                host.wait_until_succeeds(
+                    mcmd("systemctl is-active mosquitto"), timeout=60
+                    )
+                got = cont(
+                    "mosquitto_sub -h 127.0.0.1 -u hass -P $(cat /run/secrets/mqtt_hass) "
+                    "-t interaction/persist -C 1 -W 15"
+                ).strip()
+                assert got == "survive", f"retained message lost (got {got!r})"
+                cont(
+                    "mosquitto_pub -h 127.0.0.1 -u z2m -P $(cat /run/secrets/mqtt_z2m) "
+                    "-t interaction/persist -n -r -q 1"
+                )
+              '';
+            };
+
+            # The restic client module end to end: run the same
+            # restic-backups-system unit the fleet uses against a scratch
+            # local repo, then restore a file from the snapshot.
+            container-test-backup = import ./lib/container-test.nix {
+              inherit lib;
+              pkgs = nixpkgs.legacyPackages.aarch64-linux;
+              name = "container-test-backup";
+              containerName = "backup";
+              specialArgs = (mkGuest "dev" "backup" { }).specialArgs;
+              plainSecrets = ''
+                restic_password: test-repo-password
+                restic_rest_password: test-rest-password
+              '';
+              containerConfig =
+                { lib, ... }:
+                {
+                  imports = [
+                    sops-nix.nixosModules.sops
+                    ./modules/backup.nix
+                    ./modules/sops-env.nix
+                    ./modules/local.nix
+                  ];
+                  local.backup = {
+                    paths = [ "/var/lib/data" ];
+                    # Scratch repo in the container - no REST server needed.
+                    repository = lib.mkForce "/var/lib/restic-repo";
+                  };
+                  system.stateVersion = "26.05";
+                  systemd.network.enable = lib.mkForce false;
+
+                  systemd.network.wait-online.enable = lib.mkForce false;
+                  # The fixture sopsFile is bind-mounted at boot, not in the
+                  # store - skip eval-time validation.
+                  sops.validateSopsFiles = lib.mkForce false;
+                  sops.secrets.restic_password.sopsFile = lib.mkForce "/etc/sops-test-secrets.yaml";
+                  sops.secrets.restic_rest_password.sopsFile = lib.mkForce "/etc/sops-test-secrets.yaml";
+                  environment.systemPackages = [
+                    nixpkgs.legacyPackages.aarch64-linux.restic
+                  ];
+                };
+              testScript = ''
+                repo = "/var/lib/restic-repo/backup"
+                pw = "/run/secrets/restic_password"
+
+                # Under TCG each unit start takes seconds, so the container's
+                # systemd takes minutes to settle. Poll the state, always
+                # print diagnostics, and assert on the units under test - not
+                # on a pristine "running" state.
+                st = ""
+                for i in range(30):
+                    st = cont("systemctl is-system-running || true").strip()
+                    print(f"poll {i}: container systemd is {st!r}")
+                    if st in ("running", "degraded"):
+                        break
+                    host.sleep(15)
+                print(cont("systemctl --failed --no-pager || true"))
+                print(cont("journalctl -p err -n 30 --no-pager || true"))
+
+                active = False
+                for i in range(10):
+                    s = cont("systemctl is-active restic-exporter || true").strip()
+                    print(f"poll {i}: restic-exporter is {s}")
+                    if s == "active":
+                        active = True
+                        break
+                    host.sleep(15)
+                assert active, "restic-exporter never became active"
+
+                cont("mkdir -p /var/lib/data && echo important > /var/lib/data/precious.txt")
+                # The same unit (and prune config) the fleet runs daily.
+                cont("systemctl start restic-backups-system")
+                # Restore from the snapshot and assert the file came back.
+                cont(
+                    f"rm -rf /tmp/restore && restic -r {repo} --password-file {pw} "
+                    "restore latest --target /tmp"
+                )
+                got = cont("cat /tmp/var/lib/data/precious.txt").strip()
+                assert got == "important", f"restore got {got!r}"
+              '';
+            };
+
+            # Home Assistant: notify-typed unit reaching active means the
+            # config parsed and setup completed; custom components must be
+            # packaged. Heavy build (HA python env) - run it on a KVM-capable
+            # runner, `nix flake check` only evaluates it.
+            container-test-home-assistant = import ./lib/container-test.nix {
+              inherit lib;
+              pkgs = nixpkgs.legacyPackages.aarch64-linux;
+              name = "container-test-home-assistant";
+              containerName = "home-assistant";
+              hostMemory = 4096;
+              specialArgs = (mkGuest "dev" "home-assistant" { }).specialArgs;
+              plainSecrets = "unused: fixture-not-needed";
+              containerConfig =
+                { lib, ... }:
+                {
+                  imports = (mkGuest "dev" "home-assistant" { }).modules;
+                  sops.validateSopsFiles = lib.mkForce false;
+                  # The restic client needs the backup server; not under test.
+                  local.backup.paths = lib.mkForce [ ];
+                  systemd.network.enable = lib.mkForce false;
+
+                  systemd.network.wait-online.enable = lib.mkForce false;
+                  security.acme.enable = lib.mkForce false;
+                  services.nginx.enable = lib.mkForce false;
+                };
+              testScript = ''
+                host.wait_until_succeeds(
+                    mcmd("systemctl is-active home-assistant"), timeout=1800
+                    )
+                hapkg = cont(
+                    "systemctl cat home-assistant.service "
+                    "| sed -n 's|.*\\(/nix/store/[^ ]*-home-assistant[^/ ]*\\)/bin/hass.*|\\1|p' "
+                    "| head -1"
+                ).strip()
+                assert hapkg, "could not resolve the HA package path"
+                ccd = cont(
+                    f"find {hapkg} -maxdepth 5 -type d -name custom_components | head -1"
+                ).strip()
+                assert ccd, "no custom_components in the HA package"
+                # The two packaged custom integrations must be present.
+                cont(f"test -d {ccd}/audiconnect && test -d {ccd}/easee")
+              '';
+            };
           };
 
           checks = evalChecks // {
@@ -598,6 +835,22 @@
                 };
               in
               builtins.deepSeq test.drvPath (pkgs.runCommand "guest-test-eval" { } "touch $out");
+
+            # Evaluate the layer-2 container tests without building them (the
+            # tests boot VMs and need a builder; nix flake check must stay
+            # cheap). The derivations are forced so config errors surface at
+            # eval time.
+            container-test-eval =
+              let
+                tests = lib.genAttrs [
+                  "container-test-mosquitto"
+                  "container-test-backup"
+                  "container-test-home-assistant"
+                ] (name: self.packages.aarch64-linux.${name});
+              in
+              builtins.deepSeq (lib.mapAttrs (_: t: t.drvPath) tests) (
+                pkgs.runCommand "container-test-eval" { } "touch $out"
+              );
 
             # The dev env must not share the homelab root/intermediate or secret
             # directory. This is an eval-time invariant; the dev age key itself

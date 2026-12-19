@@ -368,9 +368,11 @@ tasks:
         fi
 
   test-vm:
-    desc: "Run the example NixOS VM test (needs a KVM-capable aarch64-linux builder)"
+    desc: "Run a NixOS VM test (needs a KVM-capable aarch64-linux builder for speed). Usage: task test-vm [example|container-test-mosquitto|container-test-backup|container-test-home-assistant]"
     cmds:
-      - nix build .#packages.aarch64-linux.example-vm -L
+      - |
+        name="${1:-example}"
+        nix build ".#packages.aarch64-linux.$name" -L
 
   # --- Backup restore drill (DR) --------------------------------------------
   # Proves the restic backups are actually restorable: for each guest it runs

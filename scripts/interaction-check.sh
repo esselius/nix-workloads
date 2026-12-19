@@ -69,15 +69,16 @@ else
   fail=1
 fi
 
-# Deny path: the exporter account has explicit rules for $SYS/# and
-# zigbee2mqtt/# only. Per-user rules replace the listener's `pattern
-# readwrite #`, so anything else must be denied. If this fails, the ACL is
-# more permissive than the config intends (see beads 4k8/485).
-if "$pub" -h 127.0.0.1 -u exporter -P "$exporter" -t interaction/allow -m nope -q 1 >/dev/null 2>&1; then
-  echo "FAIL: exporter could publish to interaction/# - per-user ACL not enforced"
-  fail=1
-else
+# Deny path: mosquitto_pub always exits 0 (even for a v5 denial), but with
+# MQTT v5 a denied publish emits "Warning: Publish N failed: Not
+# authorized." - assert on that text. The allow path above does not need
+# this: the retained message is actually delivered and read back.
+denied="$("$pub" -V 5 -h 127.0.0.1 -u exporter -P "$exporter" -t interaction/allow -m nope -q 1 2>&1 || true)"
+if grep -q "Not authorized" <<<"$denied"; then
   echo "ok: exporter denied on interaction/#"
+else
+  echo "FAIL: exporter was allowed to publish to interaction/#"
+  fail=1
 fi
 
 # Persistence: a retained message survives a broker restart. Dev-only -
@@ -96,7 +97,7 @@ if [ "$1" = dev ]; then
     echo "FAIL: retained message lost across broker restart"
     fail=1
   fi
-  "$pub" -h 127.0.0.1 -u z2m -P "$z2m" -t interaction/persist -r -q 1 >/dev/null
+  "$pub" -h 127.0.0.1 -u z2m -P "$z2m" -t interaction/persist -n -r -q 1 >/dev/null
 fi
 exit "$fail"
 EOS
